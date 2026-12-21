@@ -8,3 +8,6 @@ local.properties
 *.keystore
 *.db*
 .DS_Store
+
+/checks/docx/bin/
+/checks/docx/obj/
