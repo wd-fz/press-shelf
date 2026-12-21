@@ -35,11 +35,19 @@ internal fun Sources() {
 internal fun SourceList() {
     val shelf = LocalShelf.current
     val enabled = shelf.subscriptions.size
+    val actions = LocalActions.current
     var adding by remember { mutableStateOf(false) }
+    var worksheet by remember { mutableStateOf(false) }
+    if (worksheet) Confirm(
+        "Save pilot worksheet?",
+        "This TXT file includes selected feed addresses, article titles and links for 15 searches. " +
+            "Turn off private feeds first. The worksheet excludes previews, notes and drafts. It works offline.",
+        "Choose destination", { worksheet = false },
+    ) { shelf.worksheet(actions.saveWorksheet) }
     if (adding) NewSource { adding = false }
     Column(Modifier.fillMaxSize().background(White)) {
         PageHeader("Sources") {
-            Action("Add feed", icon = Icon.Add, kind = Kind.Secondary, compact = true) { adding = true }
+            Action("Add feed", icon = Icon.Add, kind = Kind.Secondary, compact = true, enabled = !shelf.sourcesBusy) { adding = true }
         }
         LazyColumn(Modifier.weight(1f)) {
             item {
@@ -77,6 +85,18 @@ internal fun SourceList() {
                 }
                 Rule()
             }
+            if (shelf.page == Page.Sources && enabled > 0) {
+                item {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Tag("Classroom pilot")
+                        Helper("Check two original links per feed and review the top five results for 15 teaching topics.")
+                        Action(
+                            if (shelf.preparingWorksheet) "Preparing…" else "Save pilot worksheet",
+                            icon = Icon.Export, kind = Kind.Secondary, enabled = !shelf.sourcesBusy, compact = true,
+                        ) { worksheet = true }
+                    }
+                }
+            }
         }
         if (LocalShort.current) {
             RefreshButton(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), compact = true)
@@ -99,7 +119,7 @@ internal fun RefreshButton(modifier: Modifier = Modifier, compact: Boolean = fal
     val shelf = LocalShelf.current
     Action(
         if (shelf.refreshing) "Refreshing…" else "Refresh sources", modifier,
-        icon = Icon.Refresh, enabled = !shelf.refreshing && shelf.subscriptions.isNotEmpty(),
+        icon = Icon.Refresh, enabled = !shelf.sourcesBusy && shelf.subscriptions.isNotEmpty(),
         compact = compact, onClick = shelf::refresh,
     )
 }
@@ -126,7 +146,7 @@ private fun SubscriptionSwitch(source: Source) {
         checked = source.enabled,
         onCheckedChange = { shelf.enable(source, it) },
         modifier = Modifier.semantics { contentDescription = "Subscribe to ${source.publication.name}" },
-        enabled = !shelf.refreshing,
+        enabled = !shelf.sourcesBusy,
     )
 }
 
@@ -197,15 +217,15 @@ private fun SourceDetail(source: Source) {
                 Label("Allow short previews", Modifier.weight(1f), weight = FontWeight.SemiBold)
                 Switch(
                     source.previewAllowed, { if (it) prompt = SourcePrompt.Preview else shelf.allowPreviews(source, false) },
-                    modifier = Modifier.semantics { contentDescription = "Allow short previews" }, enabled = !shelf.refreshing,
+                    modifier = Modifier.semantics { contentDescription = "Allow short previews" }, enabled = !shelf.sourcesBusy,
                 )
             }
             Helper("Only metadata and links are stored by default. Each successful refresh replaces the previous feed snapshot. Saved citations are kept separately.")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (source.count > 0) Action("Clear cache", kind = Kind.Secondary, enabled = !shelf.refreshing) {
+                if (source.count > 0) Action("Clear cache", kind = Kind.Secondary, enabled = !shelf.sourcesBusy) {
                     prompt = SourcePrompt.Clear
                 }
-                if (source.custom) Action("Remove source", kind = Kind.Danger, enabled = !shelf.refreshing) {
+                if (source.custom) Action("Remove source", kind = Kind.Danger, enabled = !shelf.sourcesBusy) {
                     prompt = SourcePrompt.Remove
                 }
             }

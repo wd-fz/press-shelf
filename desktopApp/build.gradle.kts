@@ -22,6 +22,7 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "org.pressshelf.MainKt"
+        jvmArgs("-Djava.net.useSystemProxies=true")
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
             packageName = "PressShelf"
@@ -29,6 +30,11 @@ compose.desktop {
             description = "Find reading material and prepare classroom handouts"
             vendor = "PressShelf"
             modules("java.sql", "java.naming", "jdk.crypto.ec", "jdk.unsupported", "jdk.charsets")
+            if (System.getProperty("os.name").startsWith("Windows")) {
+                // Allow managed installations to use the Windows root store
+                // when selected by their administrator through JSSE settings.
+                modules("jdk.crypto.mscapi")
+            }
             windows {
                 iconFile.set(project.file("icons/press-shelf.ico"))
                 menu = true

@@ -20,6 +20,7 @@ class DeviceActions(
     val openOriginal: (String) -> Unit,
     val importText: () -> Unit,
     val export: (Handout) -> Unit,
+    val saveWorksheet: (String) -> Unit,
 )
 
 data class Notice(val text: String, val failure: Boolean = false)
@@ -47,6 +48,10 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
     var sourceId by mutableStateOf<String?>(null)
     var refreshing by mutableStateOf(false)
         private set
+    var preparingWorksheet by mutableStateOf(false)
+        private set
+    val sourcesBusy get() = refreshing || preparingWorksheet
+
     var search by mutableStateOf(Search())
         private set
     var results by mutableStateOf(emptyList<Article>())
@@ -149,8 +154,20 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
         }
     }
 
+    fun worksheet(save: (String) -> Unit) {
+        if (sourcesBusy || subscriptions.isEmpty()) return
+        preparingWorksheet = true
+        action {
+            try {
+                save(library.pilotSnapshot().worksheet())
+            } finally {
+                preparingWorksheet = false
+            }
+        }
+    }
+
     fun refresh() {
-        if (refreshing || subscriptions.isEmpty()) return
+        if (sourcesBusy || subscriptions.isEmpty()) return
         refreshing = true
         action {
             try {

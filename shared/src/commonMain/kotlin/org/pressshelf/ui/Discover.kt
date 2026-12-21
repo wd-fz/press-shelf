@@ -91,7 +91,7 @@ private fun SearchResults(scroll: LazyListState) {
     if (topics) TopicChoices { topics = false }
     Column(Modifier.fillMaxSize()) {
         PageHeader("Discover") {
-            if (!shelf.refreshing) IconAction(Icon.Refresh, "Refresh sources", background = Mint, onClick = shelf::refresh)
+            if (!shelf.sourcesBusy) IconAction(Icon.Refresh, "Refresh sources", background = Mint, onClick = shelf::refresh)
         }
         Box(Modifier.padding(horizontal = 20.dp)) {
             Field(request.text, "Search articles", "Topic, textbook unit or keyword", limit = 256, search = true) {

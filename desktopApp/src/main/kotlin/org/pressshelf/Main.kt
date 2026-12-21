@@ -71,7 +71,7 @@ private class DesktopFiles(
     private val scope: CoroutineScope,
     private val shelf: Workspace,
 ) {
-    val actions = DeviceActions(::open, ::importFile, ::export)
+    val actions = DeviceActions(::open, ::importFile, ::export, ::saveWorksheet)
 
     private fun open(url: String) {
         scope.launch {
@@ -107,17 +107,25 @@ private class DesktopFiles(
         }
     }
 
-    private fun export(draft: Handout) {
+    private fun export(draft: Handout) = saveFile("Export to DOCX", draft.fileName(), "docx") {
+        exportDocx(draft)
+    }
+
+    private fun saveWorksheet(text: String) = saveFile("Save pilot worksheet", "PressShelf pilot.txt", "txt") {
+        text.encodeToByteArray()
+    }
+
+    private fun saveFile(title: String, name: String, extension: String, bytes: () -> ByteArray) {
         scope.launch {
             try {
-                val selected = choose("Export to DOCX", FileDialog.SAVE, draft.fileName()) ?: return@launch
-                val file = if (selected.extension.equals("docx", true)) selected else File("${selected.path}.docx")
+                val selected = choose(title, FileDialog.SAVE, name) ?: return@launch
+                val file = if (selected.extension.equals(extension, true)) selected else File("${selected.path}.$extension")
                 // A suffix added after the native dialog may identify a different, existing file.
                 if (file != selected && file.exists() && JOptionPane.showConfirmDialog(
-                        window, "Replace ${file.name}?", "Export to DOCX", JOptionPane.YES_NO_OPTION
+                        window, "Replace ${file.name}?", title, JOptionPane.YES_NO_OPTION
                     ) != JOptionPane.YES_OPTION) return@launch
                 withContext(Dispatchers.IO) {
-                    val data = exportDocx(draft)
+                    val data = bytes()
                     val temp = Files.createTempFile(file.parentFile.toPath(), "press-shelf-", ".tmp")
                     try {
                         Files.write(temp, data)

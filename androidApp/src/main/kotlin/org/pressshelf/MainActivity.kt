@@ -26,6 +26,7 @@ private const val DOCX = "application/vnd.openxmlformats-officedocument.wordproc
 class ShelfModel(application: Application) : AndroidViewModel(application) {
     val shelf = Workspace(viewModelScope, File(application.noBackupFilesDir, "library.db").absolutePath)
     var pendingExport: Handout? = null
+    var pendingWorksheet: String? = null
     var importingInto: String? = null
 
     init {
@@ -57,15 +58,30 @@ class ShelfModel(application: Application) : AndroidViewModel(application) {
             shelf.notify("Reopen your draft to export the document again.", true)
             return
         }
+        write(uri, "DOCX exported.") { exportDocx(draft) }
+    }
+
+    fun saveWorksheet(uri: Uri?) {
+        val text = pendingWorksheet
+        pendingWorksheet = null
+        if (uri == null) return
+        if (text == null) {
+            shelf.notify("Return to Sources to save the pilot worksheet again.", true)
+            return
+        }
+        write(uri, "Pilot worksheet saved.") { text.encodeToByteArray() }
+    }
+
+    private fun write(uri: Uri, message: String, bytes: () -> ByteArray) {
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    val data = exportDocx(draft)
+                    val data = bytes()
                     val output = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
                         ?: throw UserError("Could not open the destination.")
                     output.use { it.write(data) }
                 }
-                shelf.notify("DOCX exported.")
+                shelf.notify(message)
             } catch (_: Exception) {
                 shelf.notify("Could not save the document. Check the destination and try again.", true)
             }
@@ -79,6 +95,10 @@ class MainActivity : ComponentActivity() {
         if (uri != null) model.importText(uri) else model.importingInto = null
     }
     private val write = registerForActivityResult(ActivityResultContracts.CreateDocument(DOCX)) { model.export(it) }
+
+    private val worksheet = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) {
+        model.saveWorksheet(it)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -107,6 +127,16 @@ class MainActivity : ComponentActivity() {
                 try {
                     write.launch(draft.fileName())
                 } catch (_: ActivityNotFoundException) {
+                    model.pendingExport = null
+                    shelf.notify("The system document picker is unavailable.", true)
+                }
+            },
+            saveWorksheet = { text ->
+                model.pendingWorksheet = text
+                try {
+                    worksheet.launch("PressShelf pilot.txt")
+                } catch (_: ActivityNotFoundException) {
+                    model.pendingWorksheet = null
                     shelf.notify("The system document picker is unavailable.", true)
                 }
             },

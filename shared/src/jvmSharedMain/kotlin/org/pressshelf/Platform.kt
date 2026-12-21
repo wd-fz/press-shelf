@@ -2,8 +2,12 @@ package org.pressshelf
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
+import java.net.ConnectException
+import java.net.SocketTimeoutException
 import java.net.URI
+import java.net.UnknownHostException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -11,6 +15,7 @@ import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
+import javax.net.ssl.SSLException
 
 internal actual fun feedClient() = HttpClient(OkHttp) {
     followRedirects = false
@@ -25,6 +30,20 @@ internal actual fun feedClient() = HttpClient(OkHttp) {
         socketTimeoutMillis = 12_000
         requestTimeoutMillis = 18_000
     }
+}
+
+// Return fixed English messages instead of leaking URLs, local paths or
+// platform-specific exception text into app notices or the pilot report.
+internal actual fun networkError(failure: Throwable): String {
+    for (cause in generateSequence(failure) { it.cause }.take(8)) {
+        when (cause) {
+            is SSLException -> return "Could not verify the secure connection. Check the device clock and network certificates."
+            is UnknownHostException -> return "Could not find the server. Check the network and feed address."
+            is SocketTimeoutException, is HttpRequestTimeoutException -> return "The source timed out. Try again later."
+            is ConnectException -> return "Could not connect to the server. Check your network or proxy."
+        }
+    }
+    return "Could not refresh. Check the connection and feed address."
 }
 
 internal actual fun webLink(url: String, base: String?): String? {

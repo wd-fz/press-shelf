@@ -17,10 +17,12 @@ class WorkflowTest {
         val shelf = Workspace(scope, ":memory:")
         var exported: Handout? = null
         var opened: String? = null
+        var worksheet: String? = null
         val actions = DeviceActions(
             openOriginal = { opened = it },
             importText = { shelf.appendText("An original paragraph.\n第二段。") },
             export = { exported = it },
+            saveWorksheet = { worksheet = it },
         )
 
         override fun close() {
@@ -75,6 +77,29 @@ class WorkflowTest {
                 onNodeWithText("Export to DOCX").performClick()
                 assertEquals("Discuss the title.", table.exported?.sources?.single()?.notes?.introduction)
                 waitUntil(timeoutMillis = 10_000) { shelf.drafts.size == 1 && !shelf.dirty }
+            }
+        }
+    @Test
+    fun selectableSourcesProduceAnOfflineWorksheetOnlyOnRequest() =
+        runDesktopComposeUiTest(width = 1230, height = 820) {
+            Table().use { table ->
+                val shelf = table.shelf
+                setContent { PressShelf(shelf, table.actions, desktop = true) }
+                waitUntil(timeoutMillis = 10_000) { shelf.ready }
+                onAllNodesWithText("Sources").onFirst().performClick()
+                onNodeWithText("Add feed").performClick()
+                onNodeWithContentDescription("Publication name").performTextInput("Campus News")
+                onNodeWithContentDescription("RSS or Atom URL").performTextInput("https://school.example/feed")
+                onAllNodesWithText("Add feed").onLast().performClick()
+                waitUntil(timeoutMillis = 10_000) { shelf.subscriptions.size == 1 }
+                onNode(hasScrollToIndexAction()).performScrollToIndex(shelf.sources.size + 1)
+                onNodeWithText("Save pilot worksheet").performClick()
+                onNodeWithText("Choose destination").performClick()
+                waitUntil(timeoutMillis = 10_000) { table.worksheet != null }
+                assertTrue(table.worksheet.orEmpty().contains("Campus News"))
+                assertTrue(table.worksheet.orEmpty().contains("Not refreshed"))
+                assertTrue(shelf.drafts.isEmpty())
+                assertTrue(shelf.results.isEmpty())
             }
         }
 }

@@ -63,7 +63,7 @@ private fun Navigation() {
     val shelf = LocalShelf.current
     val wide = LocalWide.current
     Column(Modifier.fillMaxSize()) {
-        if (shelf.refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (shelf.sourcesBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Row(Modifier.fillMaxWidth().weight(1f)) {
             if (wide) {
                 Sidebar()

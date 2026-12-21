@@ -130,4 +130,30 @@ class RetentionTest {
             assertTrue(db.saved().isEmpty())
         }
     }
+    @Test
+    fun pilotUsesTheRealRankingsAndOnlySelectedPublicMetadata() = runTest {
+        Library.open(":memory:").use { db ->
+            db.load(sample, rss)
+            db.load(second, atom)
+            db.enable(second.id, false)
+            db.save(SavedArticle(Citation("Manual secret", "Teacher", "https://private.example/article")))
+            db.saveDraft(Handout(reading = "Private lesson"))
+            val snapshot = db.pilotSnapshot(1_773_576_000_000)
+            assertEquals(15, snapshot.topics.size)
+            assertEquals(2, snapshot.uniqueCount)
+            assertEquals(2, snapshot.sources.single().originals.size)
+            val worksheet = snapshot.worksheet()
+            assertTrue("Inside the museum" in worksheet)
+            assertTrue("Cultural Heritage" in worksheet)
+            assertTrue("Music" in worksheet && "No matches." in worksheet)
+            listOf("Preview only", "NEVER EXPORT", "Smithsonian", "Manual secret", "private.example", "Private lesson").forEach {
+                assertFalse(it in worksheet)
+            }
+            for ((topic, count, citations) in snapshot.topics) {
+                val hits = db.search(Search(topic))
+                assertEquals(hits.size, count)
+                assertEquals(hits.take(5).map { it.citation }, citations)
+            }
+        }
+    }
 }

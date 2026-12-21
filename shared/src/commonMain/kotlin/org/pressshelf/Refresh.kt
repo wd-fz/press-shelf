@@ -8,11 +8,12 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentLength
 import io.ktor.utils.io.readRemaining
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
@@ -20,6 +21,7 @@ import kotlinx.io.readByteArray
 
 internal const val MAX_FEED_BYTES = 4L * 1024 * 1024
 internal expect fun feedClient(): HttpClient
+internal expect fun networkError(failure: Throwable): String
 
 internal data class Download(
     val finalUrl: String,
@@ -45,17 +47,22 @@ class Refresh internal constructor(
     }
 
     private suspend fun refreshOne(library: Library, source: Source): RefreshResult {
+        var storing = false
         val failure = try {
             val downloaded = withTimeoutOrNull(deadlineMillis) { download(source) }
                 ?: throw UserError("The source timed out. Try again later.")
+            storing = true
             library.accept(source, downloaded)
             return RefreshResult(source.id, null, downloaded.feed == null)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (problem: UserError) {
-            problem.message ?: "Invalid feed."
-        } catch (_: Exception) {
-            "Could not refresh. Check the connection and feed address."
+        } catch (problem: Exception) {
+            // Propagate cancellation of the caller, but isolate a cancelled
+            // HTTP request from the other selected sources.
+            currentCoroutineContext().ensureActive()
+            when {
+                problem is UserError -> problem.message ?: "Invalid feed."
+                storing -> "Could not store the feed. Check available storage."
+                else -> networkError(problem)
+            }
         }
         library.recordFailure(source.id, failure)
         return RefreshResult(source.id, failure)

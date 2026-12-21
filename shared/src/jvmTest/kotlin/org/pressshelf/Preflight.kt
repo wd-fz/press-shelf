@@ -19,32 +19,30 @@ fun main(args: Array<String>) = runBlocking {
         primary.forEach { db.enable(it.id, true) }
         Refresh().use { refresh ->
             refresh.run(db)
+            val snapshot = db.pilotSnapshot()
             feedClient().use { client ->
-                for (source in db.sources().filter { it.enabled }) {
+                for ((source, samples) in snapshot.sources) {
                     lines.add("## ${source.publication.name}")
                     lines.add("")
                     lines.add("${source.finalUrl ?: source.publication.url} · ${source.format ?: "unknown"} · " +
                         "${source.count} unique entries · newest ${source.newest ?: "unknown"} · " +
                         (source.error ?: if (source.stale(nowMillis())) "Stale" else "Available"))
                     lines.add("")
-                    val samples = db.search(Search(sourceId = source.id)).take(2)
-                    lines.addAll(samples.map { async { checkLink(client, it.citation.url) } }.awaitAll())
+                    lines.addAll(samples.map { async { checkLink(client, it) } }.awaitAll())
                     lines.add("")
                 }
             }
-            for (topic in textbookThemes.keys + pilotTopics) {
-                val results = db.search(Search(topic))
-                lines.add("## $topic (${results.size})")
+            for ((topic, count, results) in snapshot.topics) {
+                lines.add("## $topic ($count)")
                 lines.add("")
                 if (results.isEmpty()) lines.add("No matches.")
-                for ((index, item) in results.take(5).withIndex()) {
-                    val c = item.citation
+                for ((index, c) in results.withIndex()) {
                     val title = c.title.replace(Regex("""[\[\]<>]"""), "")
                     lines.add("${index + 1}. [$title](<${c.url}>) · ${c.publisher}")
                 }
                 lines.add("")
             }
-            val count = db.search().size
+            val count = snapshot.uniqueCount
             val again = refresh.run(db)
             lines.add("## Second refresh")
             lines.add("")
