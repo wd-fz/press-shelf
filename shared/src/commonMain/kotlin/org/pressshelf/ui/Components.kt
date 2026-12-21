@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -23,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,6 +49,7 @@ internal val Rust = Color(0xFFA14126)
 internal val White = Color.White
 internal val Edge = RoundedCornerShape(14.dp)
 internal val LocalWide = staticCompositionLocalOf { false }
+internal val LocalShort = staticCompositionLocalOf { false }
 internal val LocalShelf = staticCompositionLocalOf<Workspace> { error("No open library") }
 
 @Composable
@@ -164,17 +170,28 @@ internal fun Field(
     search: Boolean = false,
     onChange: (String) -> Unit,
 ) {
+    val shelf = LocalShelf.current
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         if (!search) Label(label, weight = FontWeight.SemiBold, size = 14)
         BasicTextField(
-            value, { onChange(it.take(limit)) },
+            value, { changed ->
+                if (changed.length <= limit) onChange(changed)
+                else shelf.notify("$label can have up to $limit characters. The change was not applied.", true)
+            },
             Modifier.fillMaxWidth().clip(Edge).background(White)
                 .border(if (focused) 1.5.dp else 1.dp, if (focused) Teal else Line, Edge)
                 .semantics { contentDescription = label },
             textStyle = TextStyle(color = Ink, fontSize = 15.sp, lineHeight = 23.sp, fontFamily = FontFamily.SansSerif),
             singleLine = lines == 1, minLines = lines, maxLines = if (lines == 1) 1 else lines * 2,
+            keyboardOptions = if (search) KeyboardOptions(imeAction = ImeAction.Search) else KeyboardOptions.Default,
+            keyboardActions = KeyboardActions(onSearch = {
+                keyboard?.hide()
+                focus.clearFocus()
+            }),
             cursorBrush = SolidColor(Teal), interactionSource = interaction,
             decorationBox = { editor ->
                 Row(
@@ -234,8 +251,12 @@ internal fun Confirm(title: String, explanation: String, button: String, dismiss
 @Composable
 internal fun PageHeader(title: String, back: Boolean = false, action: @Composable () -> Unit = {}) {
     val shelf = LocalShelf.current
+    val short = LocalShort.current
     Row(
-        Modifier.fillMaxWidth().padding(start = if (back) 4.dp else 20.dp, end = 16.dp, top = 18.dp, bottom = 14.dp),
+        Modifier.fillMaxWidth().padding(
+            start = if (back) 4.dp else 20.dp, end = 16.dp,
+            top = if (short) 5.dp else 18.dp, bottom = if (short) 5.dp else 14.dp,
+        ),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         if (back) IconAction(Icon.Back, "Back", onClick = shelf::back)
@@ -266,10 +287,12 @@ internal fun Empty(
     icon: Icon,
     title: String,
     help: String,
+    scrollable: Boolean = true,
     action: @Composable () -> Unit = {},
 ) {
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 44.dp),
+        Modifier.fillMaxWidth().then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+            .padding(horizontal = 28.dp, vertical = 36.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Box(Modifier.size(66.dp).clip(RoundedCornerShape(24.dp)).background(Mint), contentAlignment = Alignment.Center) {

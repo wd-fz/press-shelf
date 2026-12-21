@@ -14,13 +14,19 @@ class Library private constructor(private val db: SQLiteConnection) : AutoClosea
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     companion object {
-        suspend fun open(path: String) = withContext(Dispatchers.IO) {
-            val library = Library(BundledSQLiteDriver().open(path))
+        suspend fun open(path: String): Library {
+            var pending: Library? = null
             try {
-                library.initialize()
-                library
-            } catch (failure: Exception) {
-                library.close()
+                return withContext(Dispatchers.IO) {
+                    Library(BundledSQLiteDriver().open(path)).also {
+                        pending = it
+                        it.initialize()
+                    }
+                }
+            } catch (failure: Throwable) {
+                // Cancellation can arrive after SQLite opens but before the
+                // dispatcher returns the handle to its owner.
+                pending?.close()
                 throw failure
             }
         }
@@ -193,7 +199,11 @@ class Library private constructor(private val db: SQLiteConnection) : AutoClosea
                 args.add(match)
             }
             request.sourceId?.let { append("AND a.source=? "); args.add(it) }
-            request.period.days?.let { append("AND a.published>=? "); args.add(utcDay(now - (it - 1) * DAY)) }
+            request.period.days?.let { days ->
+                append("AND a.published BETWEEN ? AND ? ")
+                args.add(utcDay(now - (days - 1) * DAY))
+                args.add(utcDay(now))
+            }
             when (request.use) {
                 Use.Link -> append("AND a.preview='' ")
                 Use.Preview -> append("AND a.preview<>'' ")
@@ -201,8 +211,15 @@ class Library private constructor(private val db: SQLiteConnection) : AutoClosea
             }
             append("ORDER BY ")
             if (match.isNotEmpty()) {
-                append("(instr(lower(a.title),?)>0) DESC, bm25(article_fts,12.0,6.0,1.0), ")
+                // Rank direct, whole-token matches ahead of related terms.
+                // Each uncorrelated FTS subquery runs once for the result set.
+                append("a.id IN (SELECT rowid FROM article_fts(?)) DESC, ")
                 args.add(request.titlePhrase())
+                request.allKeywords()?.let { keywords ->
+                    append("a.id IN (SELECT rowid FROM article_fts(?)) DESC, ")
+                    args.add(keywords)
+                }
+                append("bm25(article_fts,12.0,6.0,1.0), ")
             }
             append("a.published DESC, a.id DESC")
         }
@@ -253,7 +270,7 @@ class Library private constructor(private val db: SQLiteConnection) : AutoClosea
             """INSERT INTO drafts(id,heading,updated,source_count,data) VALUES(?,?,?,?,?)
                 ON CONFLICT(id) DO UPDATE SET heading=excluded.heading,updated=excluded.updated,
                 source_count=excluded.source_count,data=excluded.data""",
-            handout.id, handout.heading, nowMillis(), handout.sources.size, json.encodeToString(handout)
+            handout.id, handout.draftLabel, nowMillis(), handout.sources.size, json.encodeToString(handout)
         )
     }
 

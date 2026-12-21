@@ -26,9 +26,11 @@ data class Notice(val text: String, val failure: Boolean = false)
 
 /** Owned by the desktop window or the Android ViewModel, on the UI dispatcher. */
 class Workspace(private val scope: CoroutineScope, private val path: String) {
-    private lateinit var library: Library
+    private var opened: Library? = null
+    private val library get() = checkNotNull(opened)
     private var searchJob: Job? = null
     private var autoSave: Job? = null
+    private var loadingDraft: Job? = null
     private val writes = Mutex()
 
     var ready by mutableStateOf(false)
@@ -70,11 +72,15 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
         open()
     }
 
+    private var opening = false
+
     fun open() {
+        if (opening || ready) return
+        opening = true
         openError = null
         scope.launch {
             try {
-                library = Library.open(path)
+                opened = Library.open(path)
                 sources = library.sources()
                 saved = library.saved()
                 drafts = library.drafts()
@@ -83,9 +89,11 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                if (::library.isInitialized) library.close()
                 openError = (failure as? UserError)?.message
                     ?: "Could not open local storage. Check free space and folder access, then try again."
+            } finally {
+                opening = false
+                if (!ready) close()
             }
         }
     }
@@ -240,7 +248,7 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
     }
 
     fun openHandout(id: String) = leaveEditor {
-        action {
+        loadingDraft = action {
             val loaded = library.draft(id) ?: throw UserError("This handout could not be found.")
             draft = loaded
             dirty = false
@@ -255,6 +263,11 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
 
     fun appendText(text: String) {
         val current = draft ?: return
+        if (text.length > MAX_READING_CHARS ||
+            (current.reading.isNotBlank() && current.reading.length + 2 + text.length > MAX_READING_CHARS)) {
+            notify("The combined reading is too long. Shorten it or import into a new handout.", true)
+            return
+        }
         val content = if (current.reading.isBlank()) text else current.reading + "\n\n" + text
         update(current.copy(reading = content))
         notify("Text added to the reading.")
@@ -276,12 +289,14 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
     }
 
     private fun changed() {
+        loadingDraft?.cancel()
         dirty = true
         autoSave?.cancel()
         autoSave = action { delay(550); flush() }
     }
 
     private fun leaveEditor(next: () -> Unit) {
+        loadingDraft?.cancel()
         autoSave?.cancel()
         if (!dirty) next() else action {
             flush()
@@ -314,7 +329,8 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
     }
 
     fun close() {
-        if (ready) library.close()
         ready = false
+        opened?.close()
+        opened = null
     }
 }

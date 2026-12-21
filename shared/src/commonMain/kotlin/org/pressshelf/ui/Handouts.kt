@@ -94,10 +94,11 @@ private fun Editor(value: Handout) {
                 Spacer(Modifier.weight(1f))
                 Action("Import TXT", icon = Icon.Import, kind = Kind.Secondary, compact = true, onClick = actions.importText)
             }
-            Field(value.reading, "Reading", "Paste your own text here…", lines = 6, limit = MAX_TEXT_BYTES * 2) {
+            Field(value.reading, "Reading", "Paste your own text here…", lines = 6, limit = MAX_READING_CHARS) {
                 shelf.update(value.copy(reading = it))
             }
-            Helper("${value.wordCount} words · Imports append to the reading. Only use text you have permission to share.")
+            val words = remember(value.reading) { value.wordCount }
+            Helper("$words ${if (words == 1) "word" else "words"} · Imports append to the reading. Only use text you have permission to share.")
             Rule()
             Tag("Lesson notes")
             NotesFields(value.notes) { shelf.update(value.copy(notes = it)) }
@@ -121,12 +122,14 @@ private fun Editor(value: Handout) {
         }
         Rule()
         Column(Modifier.fillMaxWidth().background(White).padding(horizontal = 20.dp, vertical = 12.dp)) {
-            Helper(when {
-                shelf.dirty -> "Saving draft…"
-                exists -> "Saved on this device"
-                else -> "Changes save automatically on this device."
-            })
-            Gap(8)
+            if (!LocalShort.current) {
+                Helper(when {
+                    shelf.dirty -> "Saving draft…"
+                    exists -> "Saved on this device"
+                    else -> "Changes save automatically on this device."
+                })
+                Gap(8)
+            }
             Action(
                 "Export to DOCX", Modifier.fillMaxWidth(), Icon.Export,
                 enabled = value.title.isNotBlank() || value.sources.isNotEmpty() || value.reading.isNotBlank() || value.notes != Notes(),

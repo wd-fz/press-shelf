@@ -60,6 +60,7 @@ data class Source(
 
 const val DAY = 86_400_000L
 const val MAX_TEXT_BYTES = 1_048_576
+const val MAX_READING_CHARS = MAX_TEXT_BYTES * 2
 
 // Citations are the only publication data that can be saved or exported.
 // Neither the feed preview nor a body belongs to this type.
@@ -110,7 +111,27 @@ data class Handout(
     val sources: List<SavedArticle> = emptyList(),
 ) {
     val heading get() = title.trim().ifEmpty { "Reading handout" }
-    val wordCount get() = Regex("\\S+").findAll(reading).count()
+    // A short label distinguishes untitled drafts without changing the
+    // exported handout template or copying a headline into the lesson title.
+    val draftLabel get() = title.trim().ifEmpty {
+        val label = reading.trimStart().take(100).lineSequence().first().trim()
+            .ifEmpty { sources.firstOrNull()?.citation?.title.orEmpty() }
+            .ifEmpty { notes.introduction.trimStart().take(100).substringBefore('\n') }
+        if (label.length > 72) label.take(71).trimEnd { it.isHighSurrogate() } + "…" else label.ifBlank { heading }
+    }
+
+    val wordCount: Int get() {
+        var count = 0
+        var inWord = false
+        for (c in reading) {
+            if (c.isWhitespace()) inWord = false
+            else if (!inWord) {
+                count++
+                inWord = true
+            }
+        }
+        return count
+    }
     fun withSource(item: SavedArticle) =
         if (sources.any { it.citation.key == item.citation.key }) this else copy(sources = sources + item)
 }

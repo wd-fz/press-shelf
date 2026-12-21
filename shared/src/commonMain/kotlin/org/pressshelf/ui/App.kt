@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -33,6 +34,7 @@ fun PressShelf(shelf: Workspace, actions: DeviceActions, desktop: Boolean) {
                 LocalShelf provides shelf,
                 LocalActions provides actions,
                 LocalWide provides wide,
+                LocalShort provides (maxHeight < 460.dp),
                 LocalLayoutDirection provides LayoutDirection.Ltr,
             ) {
                 when {
@@ -93,7 +95,8 @@ private fun Navigation() {
                 IconAction(Icon.Close, "Dismiss", White, onClick = shelf::dismiss)
             }
         }
-        if (!wide && !shelf.showingDetail) BottomTabs()
+        val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        if (!wide && !shelf.showingDetail && !typing) BottomTabs()
     }
 }
 

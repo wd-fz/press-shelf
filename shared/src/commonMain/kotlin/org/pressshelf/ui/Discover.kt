@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -26,7 +27,9 @@ internal fun Discover() {
         Pane(list = { Welcome() }, selected = false) { SourceList() }
         return
     }
-    Pane(list = { SearchResults() }, selected = shelf.article != null) {
+    val scroll = rememberLazyListState()
+    LaunchedEffect(shelf.search) { scroll.scrollToItem(0) }
+    Pane(list = { SearchResults(scroll) }, selected = shelf.article != null) {
         val article = shelf.article ?: shelf.results.firstOrNull()
         if (article == null) {
             Empty(Icon.Book, "Article details", "Select a search result to check its source and available use.")
@@ -46,7 +49,7 @@ private fun Welcome() {
         Modifier.fillMaxSize().background(Paper).verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        BookArt(Modifier.widthIn(max = 275.dp).fillMaxWidth().aspectRatio(300f / 190f))
+        BookArt(Modifier.widthIn(max = if (wide) 275.dp else if (selected) 166.dp else 215.dp).fillMaxWidth().aspectRatio(300f / 190f))
         Gap(16)
         Tag("Your reading library")
         Gap(12)
@@ -76,69 +79,93 @@ private fun Welcome() {
 }
 
 @Composable
-private fun SearchResults() {
+private fun SearchResults(scroll: LazyListState) {
     val shelf = LocalShelf.current
-    val request = shelf.search
-    val scroll = rememberLazyListState()
     val wide = LocalWide.current
+    val request = shelf.search
+    val selected = if (wide) shelf.article ?: shelf.results.firstOrNull() else null
+    val keys = remember(shelf.saved) { shelf.saved.mapTo(mutableSetOf()) { it.citation.key } }
     var filters by remember { mutableStateOf(false) }
     var topics by remember { mutableStateOf(false) }
     if (filters) FilterChoices { filters = false }
     if (topics) TopicChoices { topics = false }
-    LaunchedEffect(request) { scroll.scrollToItem(0) }
     Column(Modifier.fillMaxSize()) {
         PageHeader("Discover") {
             if (!shelf.refreshing) IconAction(Icon.Refresh, "Refresh sources", background = Mint, onClick = shelf::refresh)
         }
-        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Field(request.text, "Search articles", "Topic, textbook unit or keyword", search = true) {
+        Box(Modifier.padding(horizontal = 20.dp)) {
+            Field(request.text, "Search articles", "Topic, textbook unit or keyword", limit = 256, search = true) {
                 shelf.find(request.typing(it))
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Choice("Textbook units", false, Icon.Book) { topics = true }
-                Choice(if (request.hasFilters) "Filtered" else "Filters", request.hasFilters, Icon.Filter) { filters = true }
-            }
-            if (request.hasFilters) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    shelf.sources.find { it.id == request.sourceId }?.let {
-                        Choice(it.publication.name, true, Icon.Close) { shelf.find(request.copy(sourceId = null)) }
-                    }
-                    if (request.period != Period.Any) Choice(request.period.label, true, Icon.Close) {
-                        shelf.find(request.copy(period = Period.Any))
-                    }
-                    request.use?.let { Choice(it.label, true, Icon.Close) { shelf.find(request.copy(use = null)) } }
-                }
-            }
-            if (request.suggestions.isNotEmpty()) {
-                Helper("Also searching for")
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                ) {
-                    request.suggestions.forEach { term ->
-                        Choice(term, true, Icon.Close) { shelf.find(request.copy(omitted = request.omitted + term)) }
-                    }
-                }
-            }
-            val count = shelf.results.size
-            Helper("$count ${if (count == 1) "article" else "articles"} · ${if (request.text.isBlank()) "Newest first" else "Best matches first"}")
         }
-        Gap(12)
-        Rule()
-        if (shelf.results.isEmpty()) {
-            Empty(Icon.Find, "No matches", "Try a broader topic or remove filters. Your cached articles are still available.") {
-                Action("Clear search and filters", kind = Kind.Secondary) { shelf.find(Search()) }
+        Gap(10)
+        // Keep only the search field pinned. The filters can be taller than
+        // the remaining viewport on a phone with the keyboard open.
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = scroll) {
+            item {
+                Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Choice("Textbook units", false, Icon.Book) { topics = true }
+                        Choice(if (request.hasFilters) "Filtered" else "Filters", request.hasFilters, Icon.Filter) { filters = true }
+                    }
+                    if (request.hasFilters) ActiveFilters(request)
+                    if (request.suggestions.isNotEmpty()) {
+                        Helper("Also searching for")
+                        if (wide) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Suggestions(request)
+                            }
+                        } else {
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Suggestions(request)
+                            }
+                        }
+                    }
+                    val count = shelf.results.size
+                    val order = if (request.text.isBlank()) "Newest first" else "Best matches first"
+                    Helper("$count ${if (count == 1) "article" else "articles"} · $order")
+                }
+                Gap(12)
+                Rule()
             }
-        } else {
-            val selected = if (wide) shelf.article ?: shelf.results.first() else null
-            val keys = remember(shelf.saved) { shelf.saved.mapTo(mutableSetOf()) { it.citation.key } }
-            LazyColumn(Modifier.fillMaxSize(), state = scroll) {
+            if (shelf.results.isEmpty()) {
+                item {
+                    Empty(
+                        Icon.Find, "No matches", "Try a broader topic or remove filters. Your cached articles are still available.",
+                        scrollable = false,
+                    ) {
+                        Action("Clear search and filters", kind = Kind.Secondary) { shelf.find(Search()) }
+                    }
+                }
+            } else {
                 items(shelf.results, key = { it.citation.key }) { entry ->
                     ResultRow(entry, selected == entry, entry.citation.key in keys)
                     Rule()
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ActiveFilters(request: Search) {
+    val shelf = LocalShelf.current
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        shelf.sources.find { it.id == request.sourceId }?.let {
+            Choice(it.publication.name, true, Icon.Close) { shelf.find(request.copy(sourceId = null)) }
+        }
+        if (request.period != Period.Any) Choice(request.period.label, true, Icon.Close) {
+            shelf.find(request.copy(period = Period.Any))
+        }
+        request.use?.let { Choice(it.label, true, Icon.Close) { shelf.find(request.copy(use = null)) } }
+    }
+}
+
+@Composable
+private fun Suggestions(request: Search) {
+    val shelf = LocalShelf.current
+    request.suggestions.forEach { term ->
+        Choice(term, true, Icon.Close) { shelf.find(request.copy(omitted = request.omitted + term)) }
     }
 }
 

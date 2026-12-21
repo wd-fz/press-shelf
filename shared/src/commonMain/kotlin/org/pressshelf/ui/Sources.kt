@@ -41,13 +41,15 @@ internal fun SourceList() {
         PageHeader("Sources") {
             Action("Add feed", icon = Icon.Add, kind = Kind.Secondary, compact = true) { adding = true }
         }
-        Helper(
-            "Select publications to search on this device. Open a source to check its status and preview permissions.",
-            Modifier.padding(horizontal = 20.dp)
-        )
-        Gap(14)
-        Rule()
         LazyColumn(Modifier.weight(1f)) {
+            item {
+                Helper(
+                    "Select publications to search on this device. Open a source to check its status and preview permissions.",
+                    Modifier.padding(horizontal = 20.dp)
+                )
+                Gap(14)
+                Rule()
+            }
             items(shelf.sources, key = { it.id }) { source ->
                 val current = shelf.page == Page.Sources && LocalWide.current &&
                     (shelf.sourceId ?: shelf.sources.first().id) == source.id
@@ -76,7 +78,9 @@ internal fun SourceList() {
                 Rule()
             }
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)) {
+        if (LocalShort.current) {
+            RefreshButton(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), compact = true)
+        } else Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)) {
             Helper(if (enabled == 0) "Choose at least one source to refresh." else "$enabled selected · Downloads only on request")
             Gap(10)
             RefreshButton(Modifier.fillMaxWidth())

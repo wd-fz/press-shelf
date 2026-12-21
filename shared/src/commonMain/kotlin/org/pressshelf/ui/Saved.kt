@@ -87,8 +87,10 @@ private fun NotesEditor(item: SavedArticle) {
             Action("Remove from saved", icon = Icon.Trash, kind = Kind.Danger) { removing = true }
         }
         Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-            Helper(if (shelf.dirty) "Saving notes…" else "Saved on this device")
-            Gap(8)
+            if (!LocalShort.current) {
+                Helper(if (shelf.dirty) "Saving notes…" else "Saved on this device")
+                Gap(8)
+            }
             Action("Start handout", Modifier.fillMaxWidth(), Icon.Handout) { shelf.newHandout(item) }
         }
     }

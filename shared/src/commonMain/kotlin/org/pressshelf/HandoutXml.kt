@@ -128,7 +128,9 @@ internal fun Handout.parts(): Map<String, String> {
 }
 
 fun Handout.fileName(): String {
-    val stem = heading.replace(Regex("""[\\/:*?"<>|\p{Cc}]"""), " ").trim().take(80).trimEnd('.', ' ')
+    val stem = heading.replace(Regex("""[\\/:*?"<>|\p{Cc}]"""), " ").trim()
+        .replace(Regex("""(?i)\.docx$"""), "").take(80)
+        .trimEnd { it == '.' || it == ' ' || it.isHighSurrogate() }
     val reserved = Regex("""(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?""")
     return (if (stem.isBlank() || reserved.matches(stem)) "Reading handout" else stem) + ".docx"
 }
