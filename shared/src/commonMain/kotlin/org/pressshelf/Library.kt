@@ -80,7 +80,10 @@ class Library private constructor(private val db: SQLiteConnection) : AutoClosea
                 )
                 db.execSQL("PRAGMA user_version=1")
             }
-            publications.forEach { insert(it, false) }
+            // A newly shipped subscription might already exist as a custom
+            // URL. Keep that row, its settings and its cache on upgrade.
+            val existing = query("SELECT url FROM sources") { canonicalUrl(getText(0)) }.toSet()
+            publications.filterNot { canonicalUrl(it.url) in existing }.forEach { insert(it, false) }
         }
     }
 

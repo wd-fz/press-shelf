@@ -11,12 +11,12 @@ import java.time.Instant
 
 /** Explicit, disposable school-network check. Never load or print article bodies. */
 fun main(args: Array<String>) = runBlocking {
-    val report = File(args.single())
+    val report = File(args.first())
     report.parentFile.mkdirs()
     val lines = mutableListOf("# PressShelf preflight", "", "UTC ${Instant.now()}", "")
     Library.open(":memory:").use { db ->
-        val primary = publications.filter { it.id != "knowable" }
-        primary.forEach { db.enable(it.id, true) }
+        val feeds = if ("--extended" in args) primaryPublications + supplementalPublications else primaryPublications
+        feeds.forEach { db.enable(it.id, true) }
         Refresh().use { refresh ->
             refresh.run(db)
             val snapshot = db.pilotSnapshot()

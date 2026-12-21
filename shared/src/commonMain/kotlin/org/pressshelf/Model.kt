@@ -16,7 +16,7 @@ data class Publication(
     val coverage: String,
 )
 
-val publications = listOf(
+internal val primaryPublications = listOf(
     Publication(
         "explores", "Science News Explores", "https://www.snexplores.org/feed",
         "STEM, wildlife and the environment for younger readers",
@@ -33,11 +33,25 @@ val publications = listOf(
         "environment", "The Conversation · Environment", "https://theconversation.com/us/environment/articles.atom",
         "Environmental research and life on a changing planet",
     ),
+)
+
+internal val supplementalPublications = listOf(
+    Publication(
+        "travel", "Smithsonian Magazine · Travel", "https://www.smithsonianmag.com/rss/travel/",
+        "Optional journeys, local food and places to visit",
+    ),
+    Publication(
+        "arts", "The Conversation · Arts & Culture", "https://theconversation.com/us/arts/articles.atom",
+        "Optional music, arts and cultural life in the US",
+    ),
+)
+
+val publications = primaryPublications + listOf(
     Publication(
         "knowable", "Knowable Magazine", "https://knowablemagazine.org/rss",
         "Optional advanced science reading",
     ),
-)
+) + supplementalPublications
 
 data class Source(
     val publication: Publication,

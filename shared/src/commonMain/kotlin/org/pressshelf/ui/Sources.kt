@@ -128,8 +128,8 @@ internal fun RefreshButton(modifier: Modifier = Modifier, compact: Boolean = fal
 private fun SourceMark(source: Source) {
     val (letters, color) = when (source.id) {
         "explores" -> "SN" to Color(0xFF32618B)
-        "smart-news" -> "S" to Color(0xFFA75526)
-        "education", "environment" -> "TC" to Color(0xFF884C62)
+        "smart-news", "travel" -> "S" to Color(0xFFA75526)
+        "education", "environment", "arts" -> "TC" to Color(0xFF884C62)
         "knowable" -> "K" to Teal
         else -> source.publication.name.first().uppercase() to Muted
     }

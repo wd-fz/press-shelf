@@ -63,5 +63,8 @@ tasks.register<JavaExec>("preflight") {
     dependsOn("jvmTestClasses")
     classpath = files(test.output.allOutputs, test.runtimeDependencyFiles)
     mainClass.set("org.pressshelf.PreflightKt")
-    args(layout.buildDirectory.file("reports/preflight.md").get().asFile.absolutePath)
+    val extended = providers.gradleProperty("extendedFeeds").orNull == "true"
+    val report = if (extended) "preflight-extended.md" else "preflight.md"
+    args(layout.buildDirectory.file("reports/$report").get().asFile.absolutePath)
+    if (extended) args("--extended")
 }

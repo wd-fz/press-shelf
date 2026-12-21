@@ -4,7 +4,7 @@ package org.pressshelf
 val textbookThemes = linkedMapOf(
     "Teenage Life" to listOf("teen", "teenagers", "adolescents", "students", "high school", "recess"),
     "Travelling Around" to listOf("travel", "tourism", "tourists", "trip", "visitors", "journey", "airport", "destination", "transportation"),
-    "Sports and Fitness" to listOf("sports", "fitness", "athletes", "exercise", "running", "Olympics", "workout", "football", "marathon", "skiers"),
+    "Sports and Fitness" to listOf("sports", "fitness", "athletes", "exercise", "runners", "jogging", "Olympics", "workout", "football", "marathon", "skiers"),
     "Natural Disasters" to listOf("disaster", "earthquake", "storm", "flood", "drought", "wildfire", "avalanche"),
     "Languages Around the World" to listOf("language", "linguistics", "bilingual", "polyglot", "translation"),
     "Cultural Heritage" to listOf("heritage", "museum", "archaeology", "artifacts", "restoration", "monument"),
