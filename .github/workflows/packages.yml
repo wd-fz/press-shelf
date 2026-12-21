@@ -38,17 +38,22 @@ jobs:
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
           $check = Start-Process -PassThru $app.FullName -ArgumentList '--verify-installation'
           if (!$check.WaitForExit(90000) -or $check.ExitCode -ne 0) { throw 'Installed FTS and DOCX check failed' }
-          $ui = Start-Process -PassThru $app.FullName
+          $stderr = Join-Path $env:RUNNER_TEMP 'press-shelf.err'
+          $ui = Start-Process -PassThru $app.FullName -RedirectStandardError $stderr
           try {
-            for ($i=0; $i -lt 60; $i++) {
+            # jpackage may have a separate launcher and window process.
+            for ($i=0; $i -lt 45; $i++) {
               Start-Sleep -Seconds 1
-              $ui.Refresh()
-              if ($ui.HasExited) { throw 'Unexpected application exit' }
-              if ($ui.MainWindowTitle -eq 'PressShelf') { break }
+              $apps = @(Get-Process PressShelf -ErrorAction SilentlyContinue)
+              if ($apps.Count -eq 0) { throw 'Unexpected application exit' }
+              $window = $apps | Where-Object MainWindowTitle -eq 'PressShelf' | Select-Object -First 1
+              if ($window) { break }
             }
-            if ($ui.MainWindowTitle -ne 'PressShelf') { throw 'Window did not open' }
+            $apps | Format-Table Id,MainWindowTitle,Responding,Path
+            if (!$window -or !$window.Responding) { throw 'No responsive PressShelf window' }
           } finally {
-            if (!$ui.HasExited) { $ui.CloseMainWindow() | Out-Null }
+            if ($window) { $window.CloseMainWindow() | Out-Null }
+            if (Test-Path $stderr) { Get-Content $stderr -Tail 60 }
           }
       - uses: actions/upload-artifact@v6
         with:

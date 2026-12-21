@@ -74,22 +74,23 @@ private fun Navigation() {
                     Page.Handouts -> Handouts()
                     Page.Sources -> Sources()
                 }
-                val notice = shelf.notice
-                if (notice != null) {
-                    LaunchedEffect(notice) {
-                        delay(if (notice.failure) 8000 else 3200)
-                        shelf.dismiss()
-                    }
-                    Row(
-                        Modifier.align(Alignment.BottomCenter).padding(12.dp).widthIn(max = 540.dp)
-                            .clip(Edge).background(if (notice.failure) Rust else Ink)
-                            .semantics { liveRegion = LiveRegionMode.Polite }.padding(start = 15.dp, top = 4.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Label(notice.text, Modifier.weight(1f), color = White, size = 14)
-                        IconAction(Icon.Close, "Dismiss", White, onClick = shelf::dismiss)
-                    }
-                }
+            }
+        }
+        val notice = shelf.notice
+        if (notice != null) {
+            LaunchedEffect(notice) {
+                delay(if (notice.failure) 8000 else 3200)
+                shelf.dismiss()
+            }
+            // Reserve space outside the editor. A temporary message must not
+            // intercept the next tap on Start handout or Export to DOCX.
+            Row(
+                Modifier.fillMaxWidth().background(if (notice.failure) Rust else Ink)
+                    .semantics { liveRegion = LiveRegionMode.Polite }.padding(start = 16.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Label(notice.text, Modifier.weight(1f).padding(vertical = 8.dp), color = White, size = 14)
+                IconAction(Icon.Close, "Dismiss", White, onClick = shelf::dismiss)
             }
         }
         if (!wide && !shelf.showingDetail) BottomTabs()
