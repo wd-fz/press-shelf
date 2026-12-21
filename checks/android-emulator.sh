@@ -49,3 +49,13 @@ for attempt in {1..10}; do
     sleep 2
 done
 ./gradlew :shared:connectedAndroidDeviceTest :androidApp:connectedDebugAndroidTest --continue --stacktrace
+
+# Gradle collects the DOCX files written by the instrumentation target before
+# uninstalling it. Stage just this device's two exports alongside test results.
+samples=androidApp/build/reports/installed
+mkdir -p "$samples"
+for file in offline.docx sourced.docx; do
+    mapfile -t matches < <(find androidApp/build/outputs/connected_android_test_additional_output -name "$file")
+    [[ ${#matches[@]} == 1 ]] || { echo "Expected exactly one $file"; exit 1; }
+    cp "${matches[0]}" "$samples/"
+done

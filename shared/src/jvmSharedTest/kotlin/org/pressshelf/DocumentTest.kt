@@ -11,27 +11,11 @@ import kotlin.test.assertTrue
 
 internal fun sourcedHandout(): Handout {
     val item = sample.parse(rss).articles.first()
-    val notes = Notes(
-        "What makes an ordinary place part of our shared history?",
-        "heritage — 遗产\ngallery — a room for displaying art",
-        "1. What would you preserve in your town?\n2. How could visitors help?",
-    )
     return Handout(
         title = "Cultural heritage & public spaces",
-        sources = listOf(SavedArticle(item.citation, notes)),
+        sources = listOf(SavedArticle(item.citation.copy(publisher = "School Gazette (sample)"), sampleNotes())),
     )
 }
-
-internal fun offlineHandout() = Handout(
-    title = "The school garden",
-    reading = "Our garden is small, but it changes every week.\r\n\r\n" +
-        "In spring we count the first leaves. 小小的花园，大大的发现。🌱",
-    notes = Notes(
-        "Read the two paragraphs and underline the time expressions.",
-        "spring — 春天\nleaf (plural leaves) — 叶子",
-        "Which detail helps you picture the garden?",
-    ),
-)
 
 class DocumentTest {
     private fun verify(draft: Handout): Map<String, String> {
@@ -55,7 +39,7 @@ class DocumentTest {
     fun sourcedHandoutIsCitationsAndTeacherNotesOnly() {
         val parts = verify(sourcedHandout())
         val doc = parts.getValue("word/document.xml")
-        listOf("Jane Doe", "Science News Explores", "2026-03-14", "Sources", "heritage — 遗产", "w:hyperlink")
+        listOf("Jane Doe", "School Gazette (sample)", "2026-03-14", "Sources", "heritage — 遗产", "w:hyperlink")
             .forEach { assertTrue(it in doc) }
         assertTrue("utm_source=feed&amp;id=75" in parts.getValue("word/_rels/document.xml.rels"))
         assertFalse(parts.values.any { "Preview only" in it || "NEVER EXPORT" in it || "alert(" in it })

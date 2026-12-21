@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Validation;
 using DocumentFormat.OpenXml.Wordprocessing;
@@ -6,6 +7,37 @@ using DocumentFormat.OpenXml.Wordprocessing;
 // a build check and is never linked to an app or invoked by an export.
 if (args.Length == 0)
     throw new ArgumentException("Supply one or more exported DOCX paths.");
+
+if (args is ["--compare", var left, var right])
+{
+    var paths = new List<string>();
+    foreach (string name in new[] { "sourced.docx", "offline.docx" })
+    {
+        string windows = Path.Combine(left, name);
+        string android = Path.Combine(right, name);
+        using var first = ZipFile.OpenRead(windows);
+        using var second = ZipFile.OpenRead(android);
+        if (first.Entries.Count != 5 || second.Entries.Count != 5)
+            throw new InvalidDataException("Expected exactly five OOXML parts.");
+        foreach (var part in first.Entries)
+        {
+            var peer = second.GetEntry(part.FullName)
+                ?? throw new InvalidDataException($"Missing part {part.FullName}");
+            using var a = part.Open();
+            using var b = peer.Open();
+            using var bytes = new MemoryStream();
+            a.CopyTo(bytes);
+            using var other = new MemoryStream();
+            b.CopyTo(other);
+            if (!bytes.ToArray().AsSpan().SequenceEqual(other.ToArray()))
+                throw new InvalidDataException($"Different content in {name} / {part.FullName}");
+        }
+        Console.WriteLine($"{name} matches across platforms in all five parts.");
+        paths.Add(windows);
+        paths.Add(android);
+    }
+    args = paths.ToArray();
+}
 
 foreach (var path in args)
 {

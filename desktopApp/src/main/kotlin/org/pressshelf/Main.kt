@@ -21,6 +21,7 @@ import java.io.File
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
 import javax.swing.JOptionPane
 
 private fun libraryPath(): String {
@@ -31,8 +32,13 @@ private fun libraryPath(): String {
 }
 
 fun main(args: Array<String>) {
-    if (args.singleOrNull() == "--verify-installation") {
-        runBlocking { verifyInstallation() }
+    if (args.firstOrNull() == "--verify-installation") {
+        require(args.size <= 2)
+        val samples = runBlocking { verifyInstallation() }
+        if (args.size == 2) {
+            val folder = Files.createDirectory(File(args[1]).toPath())
+            for ((name, bytes) in samples) Files.write(folder.resolve(name), bytes, StandardOpenOption.CREATE_NEW)
+        }
         return
     }
     openWindow()
