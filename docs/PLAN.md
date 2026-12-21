@@ -1,12 +1,12 @@
 # PressShelf Development Plan
 
-PressShelf is a planned local-first tool for finding English-language articles for high school reading lessons. Search by topic or textbook unit, collect useful articles, and turn selected material into a handout when needed. **Search never creates a document. DOCX export also works without searching or going online.**
+PressShelf is a local-first tool for finding English-language articles for high school reading lessons. Search by topic or textbook unit, collect useful articles, and turn selected material into a handout when needed. **Search never creates a document. DOCX export also works without searching or going online.**
 
-**Status:** Development plan. No application builds or releases are available yet.
+**Pilot status · 2026-12-21.** Windows MSI and Android APK builds are available from [Build PressShelf](https://github.com/wd-fz/press-shelf/actions/workflows/packages.yml). The [verification record](VALIDATION.md) distinguishes automated and hands-on results from the [field checks](PILOT.md) that still require the intended school and devices. See the [README](../README.md) for setup and usage.
 
 ## First release
 
-- Windows 10/11 x64 (MSI with a bundled runtime) and Android (APK). Confirm the minimum Android version during dependency and device testing.
+- Windows 10/11 x64 (MSI with a bundled runtime) and Android 8.0+ (APK, minimum API 26). The minimum was exercised on an emulator. Physical-device sign-off remains open.
 - English README and app UI, including labels, empty states, errors, and the default handout template. Keep article content in its original language; system file pickers follow the OS language.
 - No web app, server, account, required API key, or preloaded articles. Each device keeps its own local cache and drafts. Cross-device sync is out of scope.
 
@@ -27,9 +27,11 @@ Ship source configurations, not article content. Start with these complementary 
 | Smithsonian Magazine / Smart News | History, cultural heritage, archaeological discoveries, and science | [Smart News RSS](https://www.smithsonianmag.com/rss/smart-news/) · [Publisher directory](https://www.smithsonianmag.com/rss/) |
 | The Conversation (US) | Education, school life, society, and the environment | [Education Atom](https://theconversation.com/us/education/articles.atom) · [Environment Atom](https://theconversation.com/us/environment/articles.atom) · [Publisher directory](https://theconversation.com/global/feeds) |
 
+Two optional subscriptions from the same publishers address gaps seen in the [discovery sample](VALIDATION.md#discovery-sample). [Smithsonian Travel](https://www.smithsonianmag.com/rss/travel/) supplements travel searches and [The Conversation Arts & Culture](https://theconversation.com/us/arts/articles.atom) supplements music searches. They start off alongside all other feeds.
+
 [Knowable Magazine](https://knowablemagazine.org/rss) is a backup for advanced science reading; check its [usage terms for educators](https://knowablemagazine.org/science-teacher-resources). The [Guardian Content API](https://open-platform.theguardian.com/documentation/search) is a later option for historical or long-tail searches. It requires a key and has [retention restrictions](https://www.theguardian.com/open-platform/terms-and-conditions); it is not part of the permanent offline index or a first-release dependency.
 
-**Preflight (2026-12-21):** The research environment parsed 256 RSS items from Smart News, 20 from Science News Explores, and 25 Atom entries from each listed The Conversation feed. Two sampled article links each returned HTTP 200 for Smithsonian and The Conversation, while two Science News Explores links returned HTTP 403 in that environment. These checks do not establish school-network access, device compatibility, or reuse rights. Enable a source by default only after checking its feed and original links on the intended network and devices.
+**Initial preflight (2026-12-21).** The research environment parsed 256 RSS items from Smart News, 20 from Science News Explores, and 25 Atom entries from each listed The Conversation feed. Two sampled article links each returned HTTP 200 for Smithsonian and The Conversation, while two Science News Explores links returned HTTP 403 in that environment. These checks do not establish school-network access, device compatibility, or reuse rights. Enable a source by default only after checking its feed and original links on the intended network and devices. The [later application run](VALIDATION.md#discovery-sample) records a second observation with different responses.
 
 Default to permitted metadata and source links. Track attribution, retention and reuse at article level; if rights are unclear, do not import the body. A feed or free-to-read article is not a license to edit or distribute it. [The Conversation's republication rules](https://theconversation.com/global/republishing-guidelines), for example, restrict editing. Do not use article scraping to replace an unavailable feed.
 
