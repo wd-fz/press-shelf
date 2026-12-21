@@ -28,6 +28,7 @@ compose.desktop {
             vendor = "PressShelf"
             modules("java.sql", "java.naming", "jdk.crypto.ec", "jdk.unsupported", "jdk.charsets")
             windows {
+                iconFile.set(project.file("icons/press-shelf.ico"))
                 menu = true
                 shortcut = true
                 perUserInstall = true

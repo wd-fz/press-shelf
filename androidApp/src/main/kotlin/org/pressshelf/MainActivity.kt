@@ -1,0 +1,123 @@
+package org.pressshelf
+
+import android.app.Application
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.pressshelf.ui.PressShelf
+import java.io.File
+
+private const val DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+class ShelfModel(application: Application) : AndroidViewModel(application) {
+    val shelf = Workspace(viewModelScope, File(application.noBackupFilesDir, "library.db").absolutePath)
+    var pendingExport: Handout? = null
+    var importingInto: String? = null
+
+    init {
+        viewModelScope.coroutineContext[Job]?.invokeOnCompletion { shelf.close() }
+    }
+
+    fun importText(uri: Uri) {
+        val id = importingInto
+        importingInto = null
+        viewModelScope.launch {
+            try {
+                val text = withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openInputStream(uri)?.use(::readPlainText)
+                        ?: throw UserError("The selected file could not be opened.")
+                }
+                if (id == null || shelf.draft?.id != id) throw UserError("Reopen your draft and select the file again.")
+                shelf.appendText(text)
+            } catch (failure: Exception) {
+                shelf.notify((failure as? UserError)?.message ?: "Could not read that text file.", true)
+            }
+        }
+    }
+
+    fun export(uri: Uri?) {
+        val draft = pendingExport
+        pendingExport = null
+        if (uri == null) return
+        if (draft == null) {
+            shelf.notify("Reopen your draft to export the document again.", true)
+            return
+        }
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val data = exportDocx(draft)
+                    val output = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
+                        ?: throw UserError("Could not open the destination.")
+                    output.use { it.write(data) }
+                }
+                shelf.notify("DOCX exported.")
+            } catch (_: Exception) {
+                shelf.notify("Could not save the document. Check the destination and try again.", true)
+            }
+        }
+    }
+}
+
+class MainActivity : ComponentActivity() {
+    private val model by viewModels<ShelfModel>()
+    private val read = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) model.importText(uri) else model.importingInto = null
+    }
+    private val write = registerForActivityResult(ActivityResultContracts.CreateDocument(DOCX)) { model.export(it) }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val shelf = model.shelf
+        val actions = DeviceActions(
+            openOriginal = { url ->
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+                } catch (_: ActivityNotFoundException) {
+                    shelf.notify("No browser is available for this link.", true)
+                } catch (_: SecurityException) {
+                    shelf.notify("Your device does not allow opening this link.", true)
+                }
+            },
+            importText = {
+                model.importingInto = shelf.draft?.id
+                try {
+                    read.launch(arrayOf("text/plain"))
+                } catch (_: ActivityNotFoundException) {
+                    shelf.notify("The system document picker is unavailable.", true)
+                }
+            },
+            export = { draft ->
+                model.pendingExport = draft
+                try {
+                    write.launch(draft.fileName())
+                } catch (_: ActivityNotFoundException) {
+                    shelf.notify("The system document picker is unavailable.", true)
+                }
+            },
+        )
+        setContent {
+            BackHandler(shelf.showingDetail) { shelf.back() }
+            PressShelf(shelf, actions, desktop = false)
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (model.shelf.dirty) model.shelf.saveNow()
+    }
+}
