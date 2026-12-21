@@ -1,0 +1,78 @@
+package org.pressshelf
+
+import android.net.Uri
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.zip.ZipFile
+
+@RunWith(AndroidJUnit4::class)
+class HandoutActivityTest {
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun createRecreateAndExportLocalReading() {
+        val activity = compose.activity
+        val model = compose.runOnUiThread { ViewModelProvider(activity)[ShelfModel::class.java] }
+        val shelf = model.shelf
+        compose.waitUntil(timeoutMillis = 45_000) { shelf.ready }
+        compose.onNodeWithText("Handouts").performClick()
+        compose.onNodeWithContentDescription("New handout").performClick()
+        compose.onNodeWithContentDescription("Handout title").performTextInput("A local lesson")
+        compose.onNodeWithContentDescription("Reading").performScrollTo().performTextInput("First line.")
+        val id = compose.runOnIdle { checkNotNull(shelf.draft).id }
+        val input = File(activity.cacheDir, "$id.txt")
+        try {
+            input.writeText("第二行。")
+            compose.runOnIdle {
+                model.importingInto = id
+                model.importText(Uri.fromFile(input))
+            }
+            compose.waitUntil(timeoutMillis = 30_000) { shelf.draft?.reading == "First line.\n\n第二行。" }
+        } finally {
+            input.delete()
+        }
+        compose.onNodeWithText("Save draft").performClick()
+        val draft = compose.runOnIdle { checkNotNull(shelf.draft) }
+        compose.waitUntil(timeoutMillis = 30_000) { !shelf.dirty && shelf.drafts.any { it.id == draft.id } }
+        compose.activityRule.scenario.recreate()
+        compose.onNodeWithText("Export to DOCX").assertIsDisplayed()
+        val path = File(activity.noBackupFilesDir, "library.db").absolutePath
+        runBlocking {
+            Library.open(path).use { db ->
+                assertEquals(draft, db.draft(draft.id))
+            }
+        }
+        // Use a private test destination. No picker or external storage permission
+        // is required to exercise the actual ContentResolver writer.
+        val output = File(activity.cacheDir, "${draft.id}.docx")
+        try {
+            compose.runOnIdle {
+                model.pendingExport = draft
+                model.export(Uri.fromFile(output))
+            }
+            compose.waitUntil(timeoutMillis = 30_000) { shelf.notice?.text == "DOCX exported." }
+            ZipFile(output).use { zip ->
+                val xml = zip.getInputStream(zip.getEntry("word/document.xml")).bufferedReader().use { it.readText() }
+                assertTrue(listOf("A local lesson", "First line.", "第二行。").all { it in xml })
+            }
+        } finally {
+            output.delete()
+            compose.runOnUiThread { shelf.deleteHandout(draft.id) }
+            compose.waitUntil(timeoutMillis = 30_000) { shelf.drafts.none { it.id == draft.id } }
+        }
+    }
+}
