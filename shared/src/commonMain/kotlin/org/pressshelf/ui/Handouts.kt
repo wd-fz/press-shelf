@@ -92,7 +92,9 @@ private fun Editor(value: Handout) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Tag("Your text")
                 Spacer(Modifier.weight(1f))
-                Action("Import TXT", icon = Icon.Import, kind = Kind.Secondary, compact = true, onClick = actions.importText)
+                Action("Import TXT", icon = Icon.Import, kind = Kind.Secondary, compact = true) {
+                    actions.importText(value.id)
+                }
             }
             Field(value.reading, "Reading", "Paste your own text here…", lines = 6, limit = MAX_READING_CHARS) {
                 shelf.update(value.copy(reading = it))

@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class WorkflowTest {
-    private class Table : AutoCloseable {
+    private class Table(onImport: ((String) -> Unit)? = null) : AutoCloseable {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         val shelf = Workspace(scope, ":memory:")
         var exported: Handout? = null
@@ -20,7 +20,7 @@ class WorkflowTest {
         var worksheet: String? = null
         val actions = DeviceActions(
             openOriginal = { opened = it },
-            importText = { shelf.appendText("An original paragraph.\n第二段。") },
+            importText = onImport ?: { shelf.appendText(it, "An original paragraph.\n第二段。") },
             export = { exported = it },
             saveWorksheet = { worksheet = it },
         )
@@ -55,6 +55,29 @@ class WorkflowTest {
         }
 
     @Test
+    fun delayedImportCannotWriteIntoAnotherDraft() =
+        runDesktopComposeUiTest(width = 1230, height = 820) {
+            var requested: String? = null
+            Table { requested = it }.use { table ->
+                val shelf = table.shelf
+                setContent { PressShelf(shelf, table.actions, desktop = true) }
+                waitUntil(timeoutMillis = 10_000) { shelf.ready }
+                onAllNodesWithText("New handout").onFirst().performClick()
+                onNodeWithText("Import TXT").performClick()
+                runOnIdle { assertEquals(checkNotNull(shelf.draft).id, requested) }
+                onAllNodesWithText("New handout").onFirst().performClick()
+                runOnIdle {
+                    val current = checkNotNull(shelf.draft)
+                    assertTrue(current.id != requested)
+                    shelf.appendText(requested, "For the previous lesson only.")
+                    assertEquals(current, shelf.draft)
+                    assertTrue(shelf.notice?.failure == true)
+                    assertTrue(!shelf.dirty && shelf.drafts.isEmpty())
+                }
+            }
+        }
+
+    @Test
     fun splitViewCanSaveAManualCitationAndStartAHandoutWithNotes() =
         runDesktopComposeUiTest(width = 1230, height = 820) {
             Table().use { table ->
@@ -79,6 +102,7 @@ class WorkflowTest {
                 waitUntil(timeoutMillis = 10_000) { shelf.drafts.size == 1 && !shelf.dirty }
             }
         }
+
     @Test
     fun selectableSourcesProduceAnOfflineWorksheetOnlyOnRequest() =
         runDesktopComposeUiTest(width = 1230, height = 820) {

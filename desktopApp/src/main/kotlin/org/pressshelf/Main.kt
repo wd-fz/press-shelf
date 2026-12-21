@@ -100,13 +100,13 @@ private class DesktopFiles(
         }
     }
 
-    private fun importFile() {
+    private fun importFile(draftId: String) {
         scope.launch {
             try {
                 val selected = choose("Import plain text", FileDialog.LOAD, "*.txt") ?: return@launch
                 if (!selected.extension.equals("txt", true)) throw UserError("Choose a TXT file.")
                 val text = withContext(Dispatchers.IO) { selected.inputStream().use(::readPlainText) }
-                shelf.appendText(text)
+                shelf.appendText(draftId, text)
             } catch (failure: Exception) {
                 shelf.notify((failure as? UserError)?.message ?: "Could not read the selected text file.", true)
             }

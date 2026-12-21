@@ -32,7 +32,19 @@ class HandoutActivityTest {
         compose.onNodeWithText("Handouts").performClick()
         compose.onNodeWithContentDescription("New handout").performClick()
         compose.onNodeWithContentDescription("Handout title").performTextInput("A local lesson")
-        compose.onNodeWithContentDescription("Reading").performScrollTo().performTextInput("First line.\n第二行。")
+        compose.onNodeWithContentDescription("Reading").performScrollTo().performTextInput("First line.")
+        val id = compose.runOnIdle { checkNotNull(shelf.draft).id }
+        val input = File(activity.cacheDir, "$id.txt")
+        try {
+            input.writeText("第二行。")
+            compose.runOnIdle {
+                model.importingInto = id
+                model.importText(Uri.fromFile(input))
+            }
+            compose.waitUntil(timeoutMillis = 30_000) { shelf.draft?.reading == "First line.\n\n第二行。" }
+        } finally {
+            input.delete()
+        }
         compose.onNodeWithText("Save draft").performClick()
         val draft = compose.runOnIdle { checkNotNull(shelf.draft) }
         compose.waitUntil(timeoutMillis = 30_000) { !shelf.dirty && shelf.drafts.any { it.id == draft.id } }

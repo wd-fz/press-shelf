@@ -6,6 +6,8 @@ PressShelf helps high school English teachers find articles by topic, save citat
 
 ![PressShelf desktop on first launch, with New handout, Discover, Saved articles, Handouts and Sources. All seven subscriptions start off.](docs/images/desktop.png)
 
+[See the Android welcome screen](docs/images/android.png)
+
 ## Install a pilot build
 
 Open a successful **Build PressShelf** run, scroll to **Artifacts** and download the ZIP for your device. GitHub may require sign-in for artifact downloads. Extract the ZIP first. The app needs no account, API key, server, browser extension or separate Java installation.

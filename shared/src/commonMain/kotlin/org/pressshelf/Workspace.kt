@@ -18,7 +18,7 @@ enum class Page(val label: String, val shortLabel: String = label) {
 /** File dialogs and browser intents are the only platform interactions from the UI. */
 class DeviceActions(
     val openOriginal: (String) -> Unit,
-    val importText: () -> Unit,
+    val importText: (draftId: String) -> Unit,
     val export: (Handout) -> Unit,
     val saveWorksheet: (String) -> Unit,
 )
@@ -278,8 +278,13 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
         changed()
     }
 
-    fun appendText(text: String) {
-        val current = draft ?: return
+    // Both file pickers can return after the teacher switches handouts.
+    fun appendText(draftId: String?, text: String) {
+        val current = draft
+        if (current == null || current.id != draftId) {
+            notify("Reopen your draft and select the file again.", true)
+            return
+        }
         if (text.length > MAX_READING_CHARS ||
             (current.reading.isNotBlank() && current.reading.length + 2 + text.length > MAX_READING_CHARS)) {
             notify("The combined reading is too long. Shorten it or import into a new handout.", true)

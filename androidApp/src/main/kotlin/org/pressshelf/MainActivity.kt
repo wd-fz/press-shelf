@@ -42,8 +42,7 @@ class ShelfModel(application: Application) : AndroidViewModel(application) {
                     getApplication<Application>().contentResolver.openInputStream(uri)?.use(::readPlainText)
                         ?: throw UserError("The selected file could not be opened.")
                 }
-                if (id == null || shelf.draft?.id != id) throw UserError("Reopen your draft and select the file again.")
-                shelf.appendText(text)
+                shelf.appendText(id, text)
             } catch (failure: Exception) {
                 shelf.notify((failure as? UserError)?.message ?: "Could not read that text file.", true)
             }
@@ -114,11 +113,12 @@ class MainActivity : ComponentActivity() {
                     shelf.notify("Your device does not allow opening this link.", true)
                 }
             },
-            importText = {
-                model.importingInto = shelf.draft?.id
+            importText = { draftId ->
+                model.importingInto = draftId
                 try {
                     read.launch(arrayOf("text/plain"))
                 } catch (_: ActivityNotFoundException) {
+                    model.importingInto = null
                     shelf.notify("The system document picker is unavailable.", true)
                 }
             },
