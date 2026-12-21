@@ -1,0 +1,38 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    kotlin("jvm")
+    kotlin("plugin.compose")
+    id("org.jetbrains.compose")
+}
+
+kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
+java { targetCompatibility = JavaVersion.VERSION_17 }
+
+dependencies {
+    implementation(project(":shared"))
+    implementation(compose.desktop.currentOs)
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.10.2")
+    testImplementation(kotlin("test"))
+}
+
+compose.desktop {
+    application {
+        mainClass = "org.pressshelf.MainKt"
+        nativeDistributions {
+            targetFormats(TargetFormat.Msi)
+            packageName = "PressShelf"
+            packageVersion = "1.0.0"
+            description = "Find reading material and prepare classroom handouts"
+            vendor = "PressShelf"
+            modules("java.sql", "java.naming", "jdk.crypto.ec", "jdk.unsupported", "jdk.charsets")
+            windows {
+                menu = true
+                shortcut = true
+                perUserInstall = true
+                upgradeUuid = "dfe125ee-7174-4cdd-b788-312cf2730fad"
+            }
+        }
+    }
+}
