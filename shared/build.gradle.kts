@@ -7,6 +7,15 @@ plugins {
     id("com.android.kotlin.multiplatform.library")
 }
 
+// Package the same license text that GitHub shows at the repository root.
+val licenseResources by tasks.registering(Sync::class) {
+    from(rootProject.file("LICENSE")) {
+        into("licenses")
+        rename { "PressShelf-AGPL-3.0.txt" }
+    }
+    into(layout.buildDirectory.dir("generated/licenseResources"))
+}
+
 kotlin {
     jvm {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
@@ -22,6 +31,7 @@ kotlin {
     }
     sourceSets {
         androidMain.dependencies { implementation("androidx.core:core-ktx:1.18.0") }
+        commonMain { resources.srcDir(licenseResources) }
         commonMain.dependencies {
             implementation("org.jetbrains.compose.runtime:runtime:1.13.0")
             implementation("org.jetbrains.compose.foundation:foundation:1.13.0")

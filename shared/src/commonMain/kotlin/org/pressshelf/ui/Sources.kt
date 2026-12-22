@@ -47,7 +47,7 @@ internal fun SourceList() {
     ) { shelf.worksheet(actions.saveWorksheet) }
     if (adding) NewSource { adding = false }
     Column(Modifier.fillMaxSize().background(Panel)) {
-        PageHeader("Sources") {
+        PageHeader("Sources", back = !LocalWide.current) {
             Action("Add feed", icon = Icon.Add, kind = Kind.Secondary, compact = true, enabled = !shelf.sourcesBusy) { adding = true }
         }
         LazyColumn(Modifier.weight(1f)) {

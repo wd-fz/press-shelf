@@ -219,7 +219,7 @@ internal fun ColorPaletteScreenMiuix(
                             if (isRuntimeShaderSupported()) {
                                 SwitchPreference(
                                     title = "Blur",
-                                    summary = "Blur the background of the theme toolbar and floating controls.",
+                                    summary = "Blur the background of toolbars and the navigation bar.",
                                     checked = uiState.enableBlur,
                                     onCheckedChange = {
                                         actions.onSetEnableBlur(it)
@@ -267,7 +267,7 @@ internal fun ColorPaletteScreenMiuix(
                             )
                             SwitchPreference(
                                 title = "Navigation badge",
-                                summary = "Show counts for saved articles, handouts and enabled sources.",
+                                summary = "Show saved article and handout counts on the navigation bar.",
                                 checked = uiState.enableNavigationBadge,
                                 onCheckedChange = actions.onSetEnableNavigationBadge,
                             )

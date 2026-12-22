@@ -13,7 +13,8 @@ import kotlinx.coroutines.sync.withLock
 import org.pressshelf.ui.theme.SettingsUiState
 
 enum class Page(val label: String, val shortLabel: String = label) {
-    Discover("Discover"), Saved("Saved articles", "Saved"), Handouts("Handouts"), Sources("Sources"), Theme("Theme")
+    Discover("Discover"), Saved("Saved articles", "Saved"), Handouts("Handouts"), Settings("Settings"),
+    Sources("Sources"), Theme("Theme"),
 }
 
 /** File dialogs and browser intents are the only platform interactions from the UI. */
@@ -47,8 +48,8 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
     var theme by mutableStateOf(SettingsUiState())
         private set
     private var persistedTheme = theme
-    private var previousPage = Page.Discover
-    val canGoBack get() = showingDetail || page == Page.Theme
+    private var sourcesParent = Page.Discover
+    val canGoBack get() = showingDetail || page == Page.Theme || page == Page.Sources
 
     var sources by mutableStateOf(emptyList<Source>())
         private set
@@ -129,7 +130,9 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
     }
 
     fun navigate(to: Page) = leaveEditor {
-        if (to == Page.Theme && page != Page.Theme) previousPage = page
+        if (to == Page.Sources && page != Page.Sources) {
+            sourcesParent = if (page == Page.Discover) Page.Discover else Page.Settings
+        }
         page = to
         sourceId = null
         article = null
@@ -138,7 +141,14 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
         dirty = false
     }
 
-    fun back() = navigate(if (page == Page.Theme) previousPage else page)
+    fun back() = navigate(
+        when {
+            showingDetail -> page
+            page == Page.Theme -> Page.Settings
+            page == Page.Sources -> sourcesParent
+            else -> page
+        }
+    )
 
     internal fun updateTheme(change: SettingsUiState.() -> SettingsUiState) {
         theme = theme.change().normalized()
@@ -252,6 +262,7 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
 
     fun editSaved(item: SavedArticle) = leaveEditor {
         page = Page.Saved
+        sourceId = null
         article = null
         draft = null
         savedEditor = item
@@ -280,6 +291,7 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
 
     fun newHandout(item: SavedArticle? = null) = leaveEditor {
         page = Page.Handouts
+        sourceId = null
         article = null
         savedEditor = null
         draft = Handout(sources = listOfNotNull(item))

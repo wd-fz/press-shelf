@@ -65,7 +65,7 @@ Extra DOCX paths can be supplied as arguments. To compare both pairs, run `dotne
 
 ## Check a school network
 
-Teachers can use **Sources → Save pilot worksheet** with no development tools. The worksheet uses the most recent cached results and makes no requests. It includes selected feed URLs, titles and links. Exclude private feeds and keep the report local if it contains private addresses.
+Teachers can use **Settings → Sources → Save pilot worksheet** with no development tools. The worksheet uses the most recent cached results and makes no requests. It includes selected feed URLs, titles and links. Exclude private feeds and keep the report local if it contains private addresses.
 
 For an automated connectivity sample on a development machine, run `./gradlew :shared:preflight`. This explicitly requests the four primary feeds, checks up to two original article links per feed and refreshes the feeds a second time. It runs in memory and writes `shared/build/reports/preflight.md`. The Markdown report contains links, headlines and status information. It stores no article page text. Check the results by hand for classroom suitability. The app does not run this command at startup.
 

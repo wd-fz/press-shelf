@@ -293,6 +293,7 @@ internal fun Empty(
 ) {
     Column(
         Modifier.fillMaxWidth().then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+            .padding(bottom = if (scrollable) LocalBarPadding.current else 0.dp)
             .padding(horizontal = 28.dp, vertical = 36.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {

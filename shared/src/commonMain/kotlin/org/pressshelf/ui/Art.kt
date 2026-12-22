@@ -17,7 +17,6 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
 internal enum class Icon(val data: String) {
-    Theme("M12 3a9 9 0 1 1-9 9 9 9 0 0 1 9-9Zm0 0v18M16 7v10M19 10v4"),
     Find("M10.5 3a7.5 7.5 0 1 1 0 15a7.5 7.5 0 1 1 0-15M16 16l5 5"),
     Saved("M5 21V5q0-2 2-2h10q2 0 2 2v16l-7-4.5Z"),
     Handout("M6 2h8l5 5v13q0 2-2 2H6q-2 0-2-2V4q0-2 2-2ZM14 2v6h5M8 12h7M8 16h5"),

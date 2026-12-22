@@ -28,6 +28,8 @@ class HandoutActivityTest {
         val activity = compose.activity
         val shelf = compose.runOnUiThread { ViewModelProvider(activity)[ShelfModel::class.java].shelf }
         compose.waitUntil(timeoutMillis = 45_000) { shelf.ready }
+        compose.onNodeWithText("Theme").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Settings").performClick()
         compose.onNodeWithText("Theme").performClick()
         compose.onNodeWithText("Dark").performClick()
         if (!shelf.theme.miuixMonet) compose.onNodeWithText("Enable Monet").performClick()
@@ -36,6 +38,9 @@ class HandoutActivityTest {
         compose.onNodeWithText("Pure black background").performScrollTo().assertIsDisplayed()
         compose.runOnIdle { assertEquals(5, shelf.theme.themeMode) }
         compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Theme").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(Page.Settings, shelf.page) }
+        compose.onNodeWithContentDescription("Discover").performClick()
         compose.onNodeWithText("Choose sources").assertIsDisplayed()
     }
 
@@ -45,7 +50,7 @@ class HandoutActivityTest {
         val model = compose.runOnUiThread { ViewModelProvider(activity)[ShelfModel::class.java] }
         val shelf = model.shelf
         compose.waitUntil(timeoutMillis = 45_000) { shelf.ready }
-        compose.onNodeWithText("Handouts").performClick()
+        compose.onNodeWithContentDescription("Handouts").performClick()
         compose.onNodeWithContentDescription("New handout").performClick()
         compose.onNodeWithContentDescription("Handout title").performTextInput("A local lesson")
         compose.onNodeWithContentDescription("Reading").performScrollTo().performTextInput("First line.")

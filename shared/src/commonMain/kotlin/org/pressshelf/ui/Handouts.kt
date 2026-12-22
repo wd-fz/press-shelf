@@ -31,7 +31,10 @@ internal fun Handouts() {
                 } else {
                     TagRow("Drafts on this device")
                     Rule()
-                    LazyColumn(Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = LocalBarPadding.current),
+                    ) {
                         items(shelf.drafts, key = { it.id }) { draft ->
                             val selected = current?.id == draft.id
                             Row(

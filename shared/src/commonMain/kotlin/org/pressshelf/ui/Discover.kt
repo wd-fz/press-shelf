@@ -46,7 +46,8 @@ private fun Welcome() {
     val selected = shelf.subscriptions.isNotEmpty()
     val failed = shelf.subscriptions.any { it.error != null }
     Column(
-        Modifier.fillMaxSize().background(Paper).verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxSize().background(Paper).verticalScroll(rememberScrollState())
+            .padding(bottom = LocalBarPadding.current).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         BookArt(Modifier.widthIn(max = if (wide) 275.dp else if (selected) 166.dp else 215.dp).fillMaxWidth().aspectRatio(300f / 190f))
@@ -91,6 +92,7 @@ private fun SearchResults(scroll: LazyListState) {
     if (topics) TopicChoices { topics = false }
     Column(Modifier.fillMaxSize()) {
         PageHeader("Discover") {
+            if (!wide) IconAction(Icon.Sources, "Manage sources") { shelf.navigate(Page.Sources) }
             if (!shelf.sourcesBusy) IconAction(Icon.Refresh, "Refresh sources", background = Highlight, onClick = shelf::refresh)
         }
         Box(Modifier.padding(horizontal = 20.dp)) {
@@ -101,7 +103,10 @@ private fun SearchResults(scroll: LazyListState) {
         Gap(10)
         // Keep only the search field pinned. The filters can be taller than
         // the remaining viewport on a phone with the keyboard open.
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = scroll) {
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(), state = scroll,
+            contentPadding = PaddingValues(bottom = LocalBarPadding.current),
+        ) {
             item {
                 Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

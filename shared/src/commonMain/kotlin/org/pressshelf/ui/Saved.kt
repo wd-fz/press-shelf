@@ -32,7 +32,10 @@ internal fun Saved() {
                     }
                 } else {
                     Rule()
-                    LazyColumn(Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = LocalBarPadding.current),
+                    ) {
                         items(shelf.saved, key = { it.citation.key }) { entry ->
                             val active = entry.citation.key == item?.citation?.key
                             Column(
