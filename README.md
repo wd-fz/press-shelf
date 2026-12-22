@@ -4,7 +4,7 @@ PressShelf helps high school English teachers find articles by topic, save citat
 
 **Windows x64 and Android 8 or later.** [Download the latest release](https://github.com/wd-fz/press-shelf/releases/latest) · [Build from source](docs/BUILDING.md) · [Test results](docs/VALIDATION.md) · [Classroom checklist](docs/PILOT.md)
 
-![PressShelf desktop on first launch with Settings in the sidebar and all seven subscriptions off.](docs/images/desktop-home.png)
+![PressShelf desktop on first launch with Settings in the sidebar and all subscriptions off.](docs/images/desktop-home.png)
 
 [See the Android welcome screen](docs/images/android-home.png)
 
@@ -21,6 +21,8 @@ Open [GitHub Releases](https://github.com/wd-fz/press-shelf/releases/latest) and
 
 The optional ZIP contains both installers, example handouts, documentation, licenses and source. Extract it before use. Compare your download's SHA-256 digest with `SHA256SUMS.txt` from the same release. On Windows use `Get-FileHash .\PressShelf-1.1.0.msi -Algorithm SHA256` in PowerShell.
 
+**Android package change in the source tree** — Builds from this branch use `org.wd_fz.pressshelf`. The published v1.1.0 app uses `org.pressshelf`. Android keeps their libraries separate. Keep the old app installed for access to its drafts, notes and subscriptions.
+
 ## Settings and appearance
 
 [Settings on Android](docs/images/settings.png) · [Draggable iOS-style bar](docs/images/navigation-ios.png) · [Miuix theme screen in dark mode](docs/images/miuix-theme.png)
@@ -31,7 +33,7 @@ Open **Settings → Theme**. On a phone, **Settings** is the fourth tab in the f
 
 ## Find a reading
 
-1. Open **Settings → Sources** or use **Choose sources** on the welcome screen. Switch on the publications you want and choose **Refresh sources**. All subscriptions start off. No articles are bundled.
+1. Open **Settings → Sources** or use **Choose sources** on the welcome screen. Search by publication or topic, or browse the category row. Switch on the publications you want and choose **Refresh sources**. All subscriptions start off. No articles are bundled.
 2. In **Discover**, enter a topic or choose **Textbook units**. For example, try **Cultural Heritage**. Remove a related term with its ×. On a phone, swipe the suggestions sideways to see more.
 3. Use **Filters** to narrow results by publication, date or available use. Open an article to inspect its credit, link and any publisher notice. **Open original** sends the link to your default browser.
 4. Choose **Save article**. In **Saved articles** (**Saved** on a phone), add your own introduction, vocabulary and discussion questions. To save a link you already know, choose **Add citation** and enter its title, publisher and web address.
@@ -48,6 +50,12 @@ The template includes a title, student details and the sections you filled in. S
 
 ## Supported publications
 
+The [subscription directory](docs/FEEDS.md) lists all **38 built-in feeds**. For graded English, try **News in Levels** or **Breaking News English**. For listening practice, open a **BBC · 6 Minute English** episode. Other topics include school life, sport, history, music, space exploration and wildlife.
+
+Use **Selected** to review your subscriptions and **Custom** to see feeds you added. Filtering the list never changes which feeds refresh.
+
+### Original classroom collection
+
 | Publication | Subscription | Coverage and terms |
 | --- | --- | --- |
 | Science News Explores | [RSS](https://www.snexplores.org/feed) | Student-friendly STEM and wildlife · [Permissions](https://www.snexplores.org/subscription-info) |
@@ -57,7 +65,7 @@ The template includes a title, student details and the sections you filled in. S
 | Smithsonian Magazine | [Travel RSS](https://www.smithsonianmag.com/rss/travel/) | Optional travel, food and places |
 | The Conversation US | [Arts & Culture Atom](https://theconversation.com/us/arts/articles.atom) | Optional music and arts |
 
-For the broadest topic coverage in the [discovery sample](docs/VALIDATION.md#discovery-sample), choose the four core feeds plus **Travel** and **Arts & Culture**. Local access and the selection of articles change over time.
+To reproduce the [original six-feed comparison](docs/VALIDATION.md#discovery-sample), choose the four core feeds plus **Travel** and **Arts & Culture**. Local access and the selection of articles change over time.
 
 **Add feed** accepts public HTTPS RSS and Atom URLs. Use a feed address without credentials or private tokens. PressShelf defaults to citation metadata and links. Enable **Allow short previews** only when permitted, then refresh. This permits short feed summaries of up to 480 characters in local search. Switching previews off clears them. Access to a page does not grant permission to reproduce it.
 

@@ -21,7 +21,7 @@ kotlin {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
     }
     android {
-        namespace = "org.pressshelf.shared"
+        namespace = "org.wd_fz.pressshelf.shared"
         compileSdk { version = release(37) { minorApiLevel = 2 } }
         minSdk = 26
         withDeviceTestBuilder { sourceSetTreeName = "test" }.configure {
@@ -76,9 +76,14 @@ tasks.register<JavaExec>("preflight") {
     val test = kotlin.targets.getByName("jvm").compilations.getByName("test")
     dependsOn("jvmTestClasses")
     classpath = files(test.output.allOutputs, test.runtimeDependencyFiles)
-    mainClass.set("org.pressshelf.PreflightKt")
+    mainClass.set("org.wd_fz.pressshelf.PreflightKt")
     val extended = providers.gradleProperty("extendedFeeds").orNull == "true"
-    val report = if (extended) "preflight-extended.md" else "preflight.md"
+    val all = providers.gradleProperty("allFeeds").orNull == "true"
+    val report = when {
+        all -> "preflight-all.md"
+        extended -> "preflight-extended.md"
+        else -> "preflight.md"
+    }
     args(layout.buildDirectory.file("reports/$report").get().asFile.absolutePath)
-    if (extended) args("--extended")
+    if (all) args("--all") else if (extended) args("--extended")
 }
