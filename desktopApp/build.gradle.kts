@@ -27,7 +27,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
             packageName = "PressShelf"
-            packageVersion = "1.0.0"
+            packageVersion = providers.gradleProperty("pressShelfVersion").get()
             description = "Find reading material and prepare classroom handouts"
             vendor = "PressShelf"
             modules("java.sql", "java.naming", "jdk.crypto.ec", "jdk.unsupported", "jdk.charsets")

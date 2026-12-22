@@ -12,8 +12,8 @@ android {
         applicationId = "org.pressshelf"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = providers.gradleProperty("pressShelfVersionCode").get().toInt()
+        versionName = providers.gradleProperty("pressShelfVersion").get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {

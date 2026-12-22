@@ -2,24 +2,24 @@
 
 PressShelf helps high school English teachers find articles by topic, save citations and prepare reading handouts. Search stays on this device. **Searching never creates a document.** You can paste your own reading and export a DOCX without connecting to the internet.
 
-**Pilot build · Windows x64 and Android 8 or later.** [Download a build](https://github.com/wd-fz/press-shelf/actions/workflows/packages.yml) · [Build from source](docs/BUILDING.md) · [Test results](docs/VALIDATION.md) · [Classroom checklist](docs/PILOT.md)
+**Windows x64 and Android 8 or later.** [Download the latest release](https://github.com/wd-fz/press-shelf/releases/latest) · [Build from source](docs/BUILDING.md) · [Test results](docs/VALIDATION.md) · [Classroom checklist](docs/PILOT.md)
 
 ![PressShelf desktop on first launch with Settings in the sidebar and all seven subscriptions off.](docs/images/desktop-home.png)
 
 [See the Android welcome screen](docs/images/android-home.png)
 
-## Install a pilot build
+## Install PressShelf
 
-Open a successful **Build PressShelf** run, scroll to **Artifacts** and download the ZIP for your device. GitHub may require sign-in for artifact downloads. Extract the ZIP first. The app needs no account, API key, server, browser extension or separate Java installation.
+Open [GitHub Releases](https://github.com/wd-fz/press-shelf/releases/latest) and choose the installer for your device under **Assets**. The app needs no account, API key, server, browser extension or separate Java installation.
 
-| Target | Artifact | Installation |
+| Target | File | Installation |
 | --- | --- | --- |
-| Windows 10 or 11, x64 | `PressShelf-Windows-x64` | Run the MSI as the current user. Open **PressShelf** from Start. The runtime is bundled. |
-| Android 8.0+ (API 26) | `PressShelf-Android-pilot` | Open the APK from Files on a device where school policy permits test apps. Follow the system installer, then open **PressShelf Pilot**. |
+| Windows 10 or 11, x64 | `PressShelf-1.1.0.msi` | Close the app before upgrading. Run the unsigned MSI as the current user, then open **PressShelf** from Start. |
+| Android 8.0+ (API 26) | `PressShelf-1.1.0.apk` | Open the signed APK from Files. Follow the system installer, then open **PressShelf**. |
 
-The MSI is unsigned. The pilot APK uses a test signing key and its own application ID. Check the source of each file and follow school installation policy. A new build from a different signing key cannot update an existing Android installation. **Uninstalling or clearing app data removes local work on Android.** Export the handouts you need first. DOCX files cannot restore editable PressShelf drafts.
+**Upgrading from the Android pilot** — The release installs alongside PressShelf Pilot. Each has a separate private library. Keep the pilot installed if you still need editable drafts. Uninstalling it or clearing its data deletes that work. Exported DOCX files cannot restore drafts.
 
-For verification, compare each extracted file's SHA-256 digest with the value in the corresponding build job. On Windows use `Get-FileHash .\PressShelf-1.0.0.msi -Algorithm SHA256` in PowerShell.
+The optional ZIP contains both installers, example handouts, documentation, licenses and source. Extract it before use. Compare your download's SHA-256 digest with `SHA256SUMS.txt` from the same release. On Windows use `Get-FileHash .\PressShelf-1.1.0.msi -Algorithm SHA256` in PowerShell.
 
 ## Settings and appearance
 

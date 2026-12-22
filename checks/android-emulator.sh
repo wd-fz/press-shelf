@@ -34,12 +34,18 @@ for scale in window_animation_scale transition_animation_scale animator_duration
     adb -e shell settings put global "$scale" 0
 done
 adb -e shell input keyevent 82
-adb -e install androidApp/build/outputs/apk/pilot/*.apk
-adb -e shell am start -W -n org.pressshelf.pilot/org.pressshelf.MainActivity
+if [[ $# == 1 ]]; then
+    package=org.pressshelf
+    adb -e install "$1"
+else
+    package=org.pressshelf.pilot
+    adb -e install androidApp/build/outputs/apk/pilot/*.apk
+fi
+adb -e shell am start -W -n "$package/org.pressshelf.MainActivity"
 for attempt in {1..10}; do
     adb -e shell uiautomator dump /sdcard/start.xml >/dev/null || true
     if adb -e exec-out cat /sdcard/start.xml | grep 'Choose sources' | grep 'New handout' >/dev/null; then
-        echo "Installed pilot opened with an empty library and standalone handout action."
+        echo "$package opened with an empty library and standalone handout action."
         break
     fi
     if [[ $attempt == 10 ]]; then
@@ -48,6 +54,8 @@ for attempt in {1..10}; do
     fi
     sleep 2
 done
+# The signed release runs on a clean signing runner without the Gradle build.
+if [[ $# == 1 ]]; then exit 0; fi
 ./gradlew :shared:connectedAndroidDeviceTest :androidApp:connectedDebugAndroidTest --continue --stacktrace
 
 # Gradle collects the DOCX files written by the instrumentation target before
