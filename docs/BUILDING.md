@@ -17,7 +17,7 @@ Clone the repository and run commands from its root. On Windows use `.\gradlew.b
 | --- | --- | --- |
 | Run the desktop app | `./gradlew :desktopApp:run` | Opens a desktop window |
 | Bundle a desktop runtime | `./gradlew :desktopApp:createDistributable` | `desktopApp/build/compose/binaries/main/app/` |
-| Build the Windows x64 installer | `.\gradlew.bat :desktopApp:packageMsi` | `desktopApp\build\compose\binaries\main\msi\PressShelf-2.0.0.msi` |
+| Build the Windows x64 installer | `.\gradlew.bat :desktopApp:packageMsi` | `desktopApp\build\compose\binaries\main\msi\PressShelf-2.0.1.msi` |
 | Build the Android pilot | `./gradlew :androidApp:assemblePilot` | `androidApp/build/outputs/apk/pilot/androidApp-pilot.apk` |
 | Install the pilot on a connected test device | `./gradlew :androidApp:installPilot` | `org.wd_fz.pressshelf.pilot` |
 | Install a debug build | `./gradlew :androidApp:installDebug` | `org.wd_fz.pressshelf.debug` |
@@ -74,7 +74,9 @@ Extra DOCX paths can be supplied as arguments. To compare both pairs, run `dotne
 
 ## Check a school network
 
-Run `./gradlew :shared:archiveCheck` to try the 15 topics against the enabled archives and check the reviewed NASA and NOAA text. This opt-in diagnostic makes network requests and writes `shared/build/reports/archives.md`. Inspect the candidates on your own network. The results vary over time.
+Run `./gradlew :shared:archiveCheck -PallFeeds=true` to search 15 topics, open each topic’s five highest ranked results and check one result per subscription in a second temporary library. Omit `-PallFeeds=true` to skip the extra subscription check. The diagnostic writes `shared/build/reports/archives.md` with links, counts and failures. It does not save publisher text in the report.
+
+For an interactive search smoke test, run `PRESSSHELF_LIVE_QUERY="Ancient Egypt" ./gradlew :desktopApp:test --tests "*LiveSearchTest*" --rerun` in a desktop session. The test enters the query, clicks the first result and looks for its first paragraph. See the [reader audit](PROVIDERS.md#reproduction) for offline and device checks.
 
 For an automated connectivity sample on a development machine, run `./gradlew :shared:preflight`. This explicitly requests the four primary feeds, checks up to two original article links per feed and refreshes the feeds a second time. It runs in memory and writes `shared/build/reports/preflight.md`. The Markdown report contains links, headlines and status information. It stores no article page text. Check the results by hand for classroom suitability. The app does not run this command at startup.
 

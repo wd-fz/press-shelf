@@ -25,7 +25,18 @@ import kotlinx.coroutines.launch
 internal fun Discover() {
     val shelf = LocalShelf.current
     val scroll = rememberLazyListState()
-    LaunchedEffect(shelf.search) { scroll.scrollToItem(0) }
+    // LazyColumn preserves the first visible key when faster providers are overtaken.
+    // Keep showing rank one until the reader has actually scrolled this search.
+    var moved by remember(shelf.search) { mutableStateOf(false) }
+    LaunchedEffect(shelf.search) {
+        scroll.scrollToItem(0)
+        snapshotFlow { scroll.isScrollInProgress }.collect { scrolling ->
+            if (scrolling) moved = true
+        }
+    }
+    LaunchedEffect(shelf.results.firstOrNull()?.citation?.key) {
+        if (!moved && !scroll.isScrollInProgress) scroll.scrollToItem(0)
+    }
     Pane(list = { SearchResults(scroll) }, selected = shelf.article != null) { Reader() }
 }
 
@@ -79,17 +90,23 @@ private fun SearchResults(scroll: LazyListState) {
         Rule()
         LazyColumn(state = scroll, contentPadding = PaddingValues(bottom = LocalBarPadding.current + 20.dp)) {
             if (shelf.results.isEmpty()) item {
-                Empty(Icon.Find, if (shelf.pending.isEmpty()) "No matches" else "Searching…",
-                    "Try a different topic, widen the date range or search a publisher directly.", false) {
-                    Action("Search more") { modal = "providers" }
+                if (query.text.isBlank() && !query.hasFilters && shelf.prefs.online) {
+                    Empty(Icon.Find, "Find an article", "Search by keyword or choose a topic to explore the archives.", false) {
+                        Action("Choose a topic") { modal = "topics" }
+                    }
+                } else {
+                    Empty(Icon.Find, if (shelf.pending.isEmpty()) "No matches" else "Searching…",
+                        "Try a different topic, widen the date range or search a publisher directly.", false) {
+                        Action("Search more") { modal = "providers" }
+                    }
                 }
             }
             items(shelf.results, key = { it.citation.key }) { entry ->
                 val c = entry.citation
                 val state = when {
                     shelf.documents.any { it.id == c.key } -> "Saved offline"
-                    c.key in reviewed -> "Read full text"
-                    entry.preview.isNotBlank() -> "Preview"
+                    shelf.prefs.online -> "Open reader"
+                    entry.preview.isNotBlank() -> "Cached preview"
                     else -> "Publisher page"
                 }
                 Column(Modifier.fillMaxWidth().background(if (LocalWide.current && shelf.article == entry) Highlight else Paper)

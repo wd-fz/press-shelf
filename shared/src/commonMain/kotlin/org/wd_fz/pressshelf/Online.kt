@@ -23,14 +23,13 @@ interface SearchProvider {
 }
 
 internal expect fun plainTitle(html: String): String
-internal expect fun readApproved(bytes: ByteArray, entry: Reviewed): ArticleContent
 
 internal suspend fun fetch(client: HttpClient, url: String, key: String? = null): ByteArray =
     client.prepareGet(url) {
         header("User-Agent", "PressShelf/2.0 (+https://github.com/wd-fz/press-shelf)")
         if (key != null) header("X-Subscription-Token", key)
     }.execute { response ->
-        // No redirects for credentialed queries or allowlisted content.
+        // No redirects for queries to fixed provider endpoints.
         if (response.status.value != 200) throw UserError("HTTP ${response.status.value}")
         if ((response.contentLength() ?: 0) > MAX_FEED_BYTES) throw UserError("Response too large")
         response.bodyAsChannel().readRemaining(MAX_FEED_BYTES + 1).readByteArray().also {
@@ -148,8 +147,7 @@ internal fun mergeResults(query: Search, lists: List<List<Article>>): List<Artic
                 if (word.length <= 2) points * 2 else points
             } + related.count { it in tokens || it.length > 4 && it in title } * 12 +
                 words.count { it.length > 2 && item.topics.contains(it, true) } * 3
-            val native = if (term.isNotEmpty() && item.citation.key in reviewed) 8 else 0
-            item to (direct + topical + native + 18.0 / (1 + rank))
+            item to (direct + topical + 18.0 / (1 + rank))
         }
     }.sortedByDescending { it.second }.distinctBy { it.first.citation.key }.map { it.first }
 }

@@ -113,6 +113,20 @@ internal fun Reader() {
         "remove" -> if (doc != null) Confirm("Delete offline article?", "Removes the original and your edited version.", "Delete", close) {
             shelf.remove(doc.id)
         }
+        "permission" -> if (doc != null && doc.content.complete && !doc.content.reusable) {
+            var adapt by remember { mutableStateOf(false) }
+            Modal("Save with permission", close, "Confirm and save", onConfirm = {
+                shelf.saveDocument(doc.copy(content = doc.content.authorizedImport(adapt)))
+                close()
+            }) {
+                Label("Only save text you own or have permission to reuse. Keep the source credit and follow the publisher’s terms.")
+                citation?.rights?.takeIf { it.isNotBlank() }?.let { Helper(it) }
+                Choice("Original only", !adapt) { adapt = false }
+                Choice("Editable copy", adapt) { adapt = true }
+                Helper(if (adapt) "I have permission to save, adapt and export this article."
+                    else "I have permission to save and export this article unchanged.")
+            }
+        }
         "reading" -> Modal("Reading", close) { ReadingPreferences() }
         "organize" -> if (doc != null) {
             var tags by remember { mutableStateOf(doc.tags) }
@@ -129,7 +143,7 @@ internal fun Reader() {
         }
     }
     Column(Modifier.fillMaxSize().background(Paper)) {
-        PageHeader(if (doc == null) "Article" else if (stored) "Saved offline" else "Full text", back = !LocalWide.current) {
+        PageHeader(if (stored) "Saved offline" else "Reader", back = !LocalWide.current) {
             IconAction(Icon.Book, "Reading settings") { modal = "reading" }
             if (stored) IconAction(Icon.Trash, "Delete article", DangerText) { modal = "remove" }
         }
@@ -137,14 +151,17 @@ internal fun Reader() {
             .padding(horizontal = if (LocalWide.current) 32.dp else 20.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
             Heading(shown?.revision?.label ?: article.citation.title, size = 27)
             if (citation != null) Helper(citation.credit)
-            if (doc == null) {
-                if (article.preview.isNotBlank()) { Tag("Partial preview"); Label(article.preview, size = prefs.font, serif = prefs.serif) }
-                Helper(shelf.bodyStatus)
-                if (citation != null && citation.url.startsWith("https://")) {
-                    Action("View publisher page", kind = Kind.Secondary) { actions.viewPage(citation.url) }
+            if (doc?.content?.complete != true) {
+                if (doc != null || article.preview.isNotBlank()) Tag("Partial preview")
+                if (shelf.bodyStatus.isNotBlank()) Helper(shelf.bodyStatus)
+                if (doc == null && article.preview.isNotBlank()) Label(article.preview, size = prefs.font, serif = prefs.serif)
+                if (citation != null && !shelf.retrieving) {
+                    if (citation.url.startsWith("https://"))
+                        Action("View publisher page", kind = Kind.Secondary) { actions.viewPage(citation.url) }
+                    if (shelf.prefs.online) Action("Retry full text", kind = Kind.Quiet) { shelf.select(article) }
                 }
-                if (article.citation.url.isNotBlank() && article.citation.key in reviewed && shelf.prefs.online)
-                    Action("Retry full text", kind = Kind.Quiet) { shelf.select(article) }
+            }
+            if (doc == null) {
                 bookmark?.let { saved ->
                     val notes = saved.notes
                     listOf(notes.introduction, notes.vocabulary, notes.questions).filter { it.isNotBlank() }.forEach { Label(it) }
@@ -154,7 +171,7 @@ internal fun Reader() {
                     Choice("Edited", !original) { original = false }
                     Choice("Original", original) { original = true }
                 }
-                if (!doc.content.editable) Helper("Original text only · Notes are separate")
+                if (doc.content.permission == Permission.Unchanged) Helper("Original text only · Notes are separate")
                 SelectionContainer {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         var number = 0
@@ -181,13 +198,15 @@ internal fun Reader() {
         Rule()
         FlowRow(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (doc != null && shown != null) {
+            if (doc != null && shown != null && doc.content.reusable) {
                 if (!stored) Action("Save", compact = true) { shelf.saveDocument(doc) }
                 if (doc.content.editable) Action("Edit", compact = true, kind = Kind.Secondary) { shelf.edit() }
                 Action("Export DOCX", compact = true) { actions.export(shown) }
                 if (stored) Action("Organize", compact = true, kind = Kind.Quiet) { modal = "organize" }
             } else if (citation != null) {
-                Action(if (bookmark == null) "Bookmark" else "Bookmarked", enabled = bookmark == null, compact = true) {
+                if (doc?.content?.complete == true) Action("Save", compact = true) { modal = "permission" }
+                Action(if (bookmark == null) "Bookmark" else "Bookmarked", enabled = bookmark == null, compact = true,
+                    kind = if (doc?.content?.complete == true) Kind.Secondary else Kind.Primary) {
                     shelf.bookmark(SavedArticle(citation))
                 }
             }

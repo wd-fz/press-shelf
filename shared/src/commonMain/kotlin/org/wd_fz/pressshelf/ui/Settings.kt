@@ -102,7 +102,7 @@ internal fun Settings() {
                     SmallTitle("Search and privacy")
                     Card(Modifier.fillMaxWidth()) {
                         SwitchPreference(title = "Online requests",
-                            summary = "Send queries to enabled archives and refresh selected feeds. Switch off for local results only.",
+                            summary = "Search enabled archives, refresh feeds and load articles from publishers when opened. Switch off for local reading.",
                             checked = prefs.online, onCheckedChange = { shelf.configure(prefs.copy(online = it)) })
                         archives.forEach { a ->
                             SwitchPreference(title = a.name, summary = a.coverage,

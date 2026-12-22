@@ -1,6 +1,6 @@
 # PressShelf Development Plan
 
-**Status:** Implementation and validation in [PR #6](https://github.com/wd-fz/press-shelf/pull/6) after [v1.2.0](https://github.com/wd-fz/press-shelf/releases/tag/v1.2.0). Existing releases and test evidence are documented in [VALIDATION.md](VALIDATION.md); this plan does not claim the redesign has shipped.
+The [2.0 redesign](https://github.com/wd-fz/press-shelf/pull/6) now includes a general on-demand reader. See the [live results](ARCHIVE-CHECK.md) and [validation record](VALIDATION.md).
 
 ## Product direction
 
@@ -52,11 +52,11 @@ The [v1.2.0 feed record](https://github.com/wd-fz/press-shelf/blob/v1.2.0/docs/F
 
 ## 4. Article content and editor architecture
 
-**Acquisition.** Opening a result retrieves full permitted text from a verified RSS content field, publisher API, or source-specific HTML extraction where allowed. Retain ordered headings, paragraphs and links; strip navigation, ads, scripts and embeds; exclude third-party photos by default. Verify completeness, not just HTTP success. Use bounded requests, cancellation and safe redirects. The current [FeedParser](https://github.com/wd-fz/press-shelf/blob/v1.2.0/shared/src/jvmSharedMain/kotlin/org/wd_fz/pressshelf/FeedParser.kt) deliberately discards RSS/Atom full-content fields; add a separate body retrieval path without making subscription refresh download bodies.
+**Acquisition.** Opening an unsaved result requests the public article page and extracts structured text without a fixed URL list or a precomputed body digest. Retain ordered headings, paragraphs and links; strip navigation, ads, scripts and embeds; exclude third-party photos by default. Verify completeness, not just HTTP success. Use bounded requests, cancellation and safe redirects. The current [FeedParser](https://github.com/wd-fz/press-shelf/blob/v1.2.0/shared/src/jvmSharedMain/kotlin/org/wd_fz/pressshelf/FeedParser.kt) deliberately discards RSS/Atom full-content fields; add a separate body retrieval path without making subscription refresh download bodies.
 
 **Native and original views.** Render structured content in shared Compose. Use a restricted ordinary publisher view on Android and prototype a maintained WebView2 bridge for Windows; always keep the system browser fallback. Follow [Android WebView security guidance](https://developer.android.com/privacy-and-security/risks/insecure-webview-native-bridges) and [WebView2 guidance](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/security). No privileged web/native bridge, application-file access, access-control bypass or generic bulk scraping.
 
-**Saved storage.** Add ArticleContent separate from search records, keyed by canonical URL: source, author, title, timestamp, ordered text blocks, completeness, provenance, rights evidence and content hash. Maintain a durable original snapshot and independently editable document revision where allowed. Autosave and recover after process death. Provide a versioned local backup/import of editable documents; DOCX is not the app's draft backup. Preserve notes when a source cache expires.
+**Saved storage.** Add ArticleContent separate from search records, keyed by canonical URL: source, author, title, timestamp, ordered text blocks, completeness, provenance, and available rights information. Maintain a durable original snapshot and independently editable document revision where allowed. Autosave and recover after process death. Provide a versioned local backup/import of editable documents; DOCX is not the app's draft backup. Preserve notes when a source cache expires.
 
 **Editor and export.** Shared typed text blocks/runs rather than raw HTML or Word XML. Select a compatible Compose editor only after a working desktop/Android spike. Support the editing interactions above and keep the read-only original distinct. Extend the current OOXML writer for styles, list numbering, safe hyperlinks and headings. A successful direct export contains title, article content and source information without requiring Handout data. Keep standalone paste/import-to-DOCX functional.
 
@@ -66,7 +66,7 @@ Track reading the original website, retrieving complete native text, storing off
 
 Begin with eligible NASA-authored articles (already in the catalog; [usage guidance](https://www.nasa.gov/nasa-brand-center/images-and-media/)) and another complementary candidate such as NOAA's eligible educational materials ([reuse guidance](https://www.noaa.gov/education/resource-collections/about)). Confirm actual endpoints and check exceptions for third-party works.
 
-For The Conversation, Knowable and Mongabay, verify the particular delivery conditions and reuse terms ([The Conversation](https://theconversation.com/global/republishing-guidelines), [Knowable](https://knowablemagazine.org/science-teacher-resources), [Mongabay](https://news.mongabay.com/copyright/creative-commons/)). Where unchanged reproduction is authorized, allow direct export of unchanged text with full credit and separate editable teacher notes; don't silently provide unauthorized adaptations. For restricted/unknown text, show original-page reading and a separate bookmark or user-authorized import. A result card should communicate the available action, not force the user through permission menus on every click.
+For The Conversation, Knowable and Mongabay, verify the particular delivery conditions and reuse terms ([The Conversation](https://theconversation.com/global/republishing-guidelines), [Knowable](https://knowablemagazine.org/science-teacher-resources), [Mongabay](https://news.mongabay.com/copyright/creative-commons/)). Where unchanged reproduction is authorized, allow direct export of unchanged text with full credit and separate editable teacher notes; don't silently provide unauthorized adaptations. For public text with unknown reuse rights, show the reader, a separate bookmark and a user-authorized import. For access restrictions, offer the original page. A result card should communicate the available action, not force the user through permission menus on every click.
 
 ## 6. Implementation milestones
 

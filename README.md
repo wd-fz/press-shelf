@@ -4,17 +4,18 @@ Search English-language publications, read available articles, keep offline copi
 
 [Releases](https://github.com/wd-fz/press-shelf/releases) · [Build instructions](docs/BUILDING.md) · [Archive and permissions review](docs/PROVIDERS.md) · [Validation](docs/VALIDATION.md)
 
-![Search results for Ocean life alongside an article from NOAA](docs/images/article-reader.png)
+[Live article extraction results](docs/ARCHIVE-CHECK.md)
 
 ## Find an article
 
 Start typing in **Search**. The local index responds first. Six publisher archives receive your query after a short pause and contribute results as they respond. Try **Climate change**, **Teenage Life** or **Ancient Egypt**. **Topics** offers textbook units. **Filters** limits the publisher, publication date and available feed preview. Dates are UTC. Results combine canonical links, direct title matches, topic terms and original provider order.
 
-**Search more** shows provider status, retries and more pages. The browser option opens a domain-specific Google search. Opening a browser sends the query to that site. Optional Brave Search uses your own token and the selected publisher domain. Each explicit request may incur charges. A website result is a link.
+**Search more** shows provider status, retries and more pages. The browser option opens a domain-specific Google search. Opening a browser sends the query to that site. Optional Brave Search uses your own token and the selected publisher domain. Each explicit request may incur charges. Web results open in the same reader as archive and feed results.
 
-- **Full text** opens a verified text edition. Currently 3 NASA STEM stories and 12 NOAA Ocean Facts have reviewed text and permissions. A changed or incomplete body fails closed. The app ships metadata and fingerprints only.
-- **Preview** shows a short summary if available. **Publisher page** points to the original. Use **Open original** for sign-in, media or interactive pages. The restricted viewer disables scripts. Its Windows prototype requires .NET Framework 4.8 and the WebView2 Runtime. The default browser remains available.
-- **Save** stores a complete original on this device. **Bookmark** keeps only a link and any existing notes. Open **Saved** to search offline articles, tags and collections, or switch to **Bookmarks**. Choose **Organize** to edit tags, collection and separate personal notes.
+- **Open reader** loads the selected publisher page on demand. PressShelf looks for the article, including headings, paragraphs, lists and links. No list of approved articles or precomputed text fingerprints is required. **Reading settings** changes the typeface and font size.
+- **Partial preview** means the text may be incomplete. **Retry full text** tries again. Use **Open original** for sign-in, media, interactive pages and checking the publisher’s version. **View publisher page** uses a restricted viewer with scripts disabled. On Windows it requires .NET Framework 4.8 and the WebView2 Runtime.
+- **Bookmark** keeps a link and any existing notes. **Save** imports a readable article for offline use when you have permission. Choose **Original only** to keep and export the unchanged text, or **Editable copy** if you can also adapt it. A partial preview cannot be imported or exported as a complete article.
+- Open **Saved** to search offline articles, tags and collections, or switch to **Bookmarks**. Choose **Organize** to edit tags, collection and separate personal notes. A saved article opens locally even if the publisher changes the page.
 
 ## Edit and export
 
@@ -24,15 +25,15 @@ On Windows use Ctrl+B/I/U for bold, italic and underline, Ctrl+K for a link, Ctr
 
 ## Privacy and storage
 
-- **Settings → Online requests** disables automatic publisher requests, remote search and native article downloads. Explicit browser actions still open the selected site. Change individual search providers independently of subscription feeds. Terms entered in Search go to enabled providers, including normalized terms for some textbook topics. Avoid sensitive queries.
+- **Settings → Online requests** disables automatic publisher requests, remote search and native article downloads. Explicit browser actions still open the selected site. Change individual search providers independently of subscription feeds. Terms entered in Search go to enabled providers, including normalized terms for some textbook topics. Opening an unsaved result contacts its publisher. The reader sends no search credentials. Avoid sensitive queries.
 - New libraries select 12 of the [38 feeds](docs/FEEDS.md). Automatic updates run at startup and when due while the app runs. The default interval is six hours. Android also offers optional background updates on an unmetered network when the battery is not low. **Settings → Sources** controls indexing, manual refresh, previews and cache clearing. Only feed metadata and optional previews enter the index. Individual feeds may include unused body fields in their XML.
 - The index normally retains older links for 90 days after last seen. Publisher failures leave the last successful data available subject to expiry. Saved text, revisions, notes and bookmarks survive cache cleanup. Offline, search the retained index and Saved, read existing copies, edit and export. Results do not represent entire archives.
 - Windows stores the library in `%LOCALAPPDATA%\PressShelf\library.db`. Android uses private storage excluded from system backup. Brave tokens use Windows DPAPI or Android Keystore and are excluded from exports. There is no cross-device sync.
 - **Settings → Export backup** writes unencrypted versioned JSON containing your articles, originals, changes, notes and bookmarks. Keep it private. **Import backup** adds missing items without replacing matching IDs. The backup limit is 32 MiB. DOCX files are for reading and sharing.
 
-## Upgrade from v1.2.0
+## Upgrade from v1.2.0 or v2.0.0
 
-Install over the existing production app. **Do not uninstall it.** Android keeps the package ID `org.wd_fz.pressshelf`. The older `org.pressshelf` app and pilot builds have separate storage. On first upgrade PressShelf creates a sibling `library.db.v1-*.bak` before changing the schema. Old drafts become editable articles in Saved with their text, questions, citations and notes. Existing saved links become bookmarks. Subscription choices are retained. If migration fails, free storage and retry. The old rows remain recoverable. See the [field checklist](docs/PILOT.md).
+Install over the existing production app. **Do not uninstall it.** Android keeps the package ID `org.wd_fz.pressshelf`. The older `org.pressshelf` app and pilot builds have separate storage. On first upgrade PressShelf creates a sibling `library.db.v1-*.bak` before changing the schema. Old drafts become editable articles in Saved with their text, questions, citations and notes. Existing saved links become bookmarks. Subscription choices are retained. If migration fails, free storage and retry. The old rows remain recoverable. Earlier 2.0 documents and JSON backups keep their original text and revision. See the [field checklist](docs/PILOT.md).
 
 ## License
 

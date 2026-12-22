@@ -17,10 +17,14 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import javax.net.ssl.SSLException
 
-internal actual fun feedClient() = HttpClient(OkHttp) {
+internal actual fun feedClient() = httpClient()
+internal actual fun articleClient() = httpClient(articles = true)
+
+private fun httpClient(articles: Boolean = false) = HttpClient(OkHttp) {
     followRedirects = false
     engine {
         config {
+            if (articles) dns(ArticleDns)
             followRedirects(false)
             followSslRedirects(false)
         }
@@ -109,6 +113,3 @@ internal fun parseDay(raw: String): String? {
         null
     }
 }
-
-internal actual fun digest(value: String) = java.security.MessageDigest.getInstance("SHA-256")
-    .digest(value.encodeToByteArray()).toHexString()

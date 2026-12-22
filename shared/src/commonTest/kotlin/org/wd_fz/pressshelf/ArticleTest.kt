@@ -54,12 +54,33 @@ class ArticleTest {
 
     @Test
     fun malformedAndPartialBodiesNeverBecomeDocuments() {
-        val entry = reviewed.values.first { it.article.sourceId == "noaa" }
-        assertFails {
-            readApproved("<h1>${entry.article.citation.title}</h1><div class='col-md-9'><p>Only a preview.</p></div>".encodeToByteArray(), entry)
+        val item = Article("custom", "one", Citation("Title", "New publisher", "https://press.example/story"))
+        assertFailsWith<UserError> {
+            extractArticle("<h1>Title</h1><p>Only a preview.</p>".encodeToByteArray(), item, item.citation.url, null, false)
         }
-        val forged = ArticleContent(Revision("fake"), entry.article.citation, permission = entry.permission)
-        assertFailsWith<UserError> { Document(forged).validate() }
+        val content = ArticleContent(Revision("Title", listOf(Block("Some text"))), item.citation)
+        assertFailsWith<UserError> { Document(content).validate() }
+        assertFailsWith<UserError> { Document(content.authorizedImport(false).copy(complete = false)).validate() }
+        assertFailsWith<UserError> { Document(content.authorizedImport(false).copy(id = "other")).validate() }
+        assertFailsWith<UserError> { Document(content.authorizedImport(false), Revision("Changed")).validate() }
+    }
+
+    @Test
+    fun legacyBackupIgnoresObsoleteFieldsAndKeepsOriginalAndRevision() = runTest {
+        val citation = Citation("A corrected article", "Journal", "https://journal.example/article")
+        val text = ArticleContent(Revision(citation.title, listOf(Block("Latest text"))), citation, permission = Permission.Adapt)
+        val doc = Document(text, Revision("For class", listOf(Block("Teacher text"))))
+        Library.open(":memory:").use { db ->
+            db.saveDocument(doc)
+            val json = db.backup().decodeToString()
+            assertFalse("\"hash\"" in json)
+            val old = json.replace("\"complete\":true", "\"hash\":\"obsolete\",\"complete\":true")
+            assertNotEquals(json, old)
+            db.deleteDocument(doc.id)
+            assertEquals(1, db.restore(old.encodeToByteArray()))
+            assertEquals(doc, db.documents().single())
+            assertTrue(exportDocx(doc).isNotEmpty())
+        }
     }
 
     @Test
@@ -87,6 +108,48 @@ class ArticleTest {
 }
 
 class SearchCancellationTest {
+    @Test
+    fun selectionAloneLoadsAnArticleAndCancelsAnObsoleteOpen() = runBlocking {
+        val calls = mutableListOf<String>()
+        val pending = CompletableDeferred<Unit>()
+        val cancelled = CompletableDeferred<Unit>()
+        fun hit(id: String) = Article("custom", id, Citation(id, "Site", "https://journal.example/$id"))
+        val shelf = Workspace(this, ":memory:", autoIndex = false, providers = emptyList(), reader = { item ->
+            calls += item.guid
+            if (item.guid == "first") {
+                pending.complete(Unit)
+                try { awaitCancellation() } finally { cancelled.complete(Unit) }
+            }
+            ArticleContent(Revision(item.guid, listOf(Block("Body text"))), item.citation)
+        })
+        try {
+            withTimeout(15_000) {
+                while (!shelf.ready) delay(20)
+                shelf.find(Search("climate"))
+                assertTrue(shelf.results.isEmpty())
+                assertTrue(calls.isEmpty())
+                shelf.select(hit("first"))
+                pending.await()
+                shelf.select(hit("second"))
+                cancelled.await()
+                while (shelf.retrieving) delay(20)
+                val doc = assertNotNull(shelf.current)
+                assertEquals("second", doc.revision.title)
+                assertTrue(shelf.documents.isEmpty())
+                shelf.saveDocument(doc.copy(content = doc.content.authorizedImport(false)))
+                while (shelf.documents.isEmpty()) delay(20)
+                shelf.back()
+                shelf.configure(shelf.prefs.copy(online = false))
+                shelf.select(hit("second"))
+                assertEquals(shelf.documents.single(), shelf.current)
+                shelf.select(hit("third"))
+                assertNull(shelf.current)
+                assertTrue(shelf.bodyStatus.startsWith("Offline"))
+                assertEquals(listOf("first", "second"), calls)
+            }
+        } finally { shelf.close() }
+    }
+
     @Test
     fun typingCancelsTheOldPageAndOfflineModeStopsQueries() = runBlocking {
         val started = CompletableDeferred<Unit>()
