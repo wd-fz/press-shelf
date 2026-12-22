@@ -1,65 +1,95 @@
 # PressShelf Development Plan
 
-PressShelf is a local-first tool for finding English-language articles for high school reading lessons. Search by topic or textbook unit, collect useful articles, and turn selected material into a handout when needed. **Search never creates a document. DOCX export also works without searching or going online.**
+**Status:** Proposed redesign after [v1.2.0](https://github.com/wd-fz/press-shelf/releases/tag/v1.2.0). Existing releases and test evidence are documented in [VALIDATION.md](VALIDATION.md); this plan does not claim the redesign has shipped.
 
-**Pilot status · 2026-12-21.** Windows MSI and Android APK builds are available from [Build PressShelf](https://github.com/wd-fz/press-shelf/actions/workflows/packages.yml). The [verification record](VALIDATION.md) distinguishes automated and hands-on results from the [field checks](PILOT.md) that still require the intended school and devices. See the [README](../README.md) for setup and usage.
+## Product direction
 
-## First release
+PressShelf should feel like an online English publication search engine, not an RSS reader or lesson-plan generator. **Search → Read → Save → Edit → Export DOCX.** The local subscription index runs automatically behind the scenes. Windows and Android remain equal targets, with Kotlin Multiplatform, Compose Multiplatform and Miuix. Deliver English UI and documentation. No Web edition, required API key, account, hosted backend or bundled article pack.
 
-- Windows 10/11 x64 (MSI with a bundled runtime) and Android 8.0+ (APK, minimum API 26). The minimum was exercised on an emulator. Physical-device sign-off remains open.
-- English README and app UI, including labels, empty states, errors, and the default handout template. Keep article content in its original language; system file pickers follow the OS language.
-- No web app, server, account, required API key, or preloaded articles. Each device keeps its own local cache and drafts. Cross-device sync is out of scope.
+This plan supersedes the earlier metadata-first and handout-first workflow.
 
-## User workflow
+## 1. User experience
 
-1. Open **Sources**, select subscriptions, and choose **Refresh sources**. Explain the difference between an empty library and a query with no matches.
-2. Search for a topic such as **Teenage Life** or **Cultural Heritage**. Offer removable query suggestions, and filter by source, date, and available use. Each result shows the title, publisher, date, permitted snippet, and source link.
-3. Open the original article or add it to **Saved articles**. Add an original introduction, vocabulary notes, or discussion questions without changing the source article. A link-only result can contribute a citation, not a copy of its body.
-4. Start a handout from saved items, or use **New handout** to paste or import your own text. Save the draft locally and choose **Export to DOCX** only when needed.
+- **Search** is the home screen. A prominent query field with optional topic/date/publisher filters immediately searches the local index and approved remote providers concurrently. Results appear progressively in one deduplicated ranked list. Users need not select sources, click Refresh or switch to an Online mode before searching. Show unobtrusive online status and provider failures. Explain that queries go to enabled providers; allow disabling online requests.
 
-## Publication sources
+- **Article** opens a distraction-free full-text reader with title, author, date, source, reading settings and persistent Save, Edit, Export DOCX and Open original actions. Clearly distinguish complete text, partial preview and an unavailable body; offer ordinary publisher-page viewing when native text is unavailable.
 
-Ship source configurations, not article content. Start with these complementary publications:
+- **Saved** contains actual offline articles, not just links. Save retrieves and persists complete text and its citation when the source permits. Display Saved only after content is stored. If the body cannot be saved, offer a separate Bookmark/Read later action rather than pretending it is an offline article. Support search, tags, collections and last-edited time.
 
-| Publication | Coverage | Subscription |
-| --- | --- | --- |
-| Science News Explores | Student-friendly STEM, wildlife, and environment | [RSS](https://www.snexplores.org/feed) · [Publisher guidance and permissions](https://www.snexplores.org/subscription-info) |
-| Smithsonian Magazine / Smart News | History, cultural heritage, archaeological discoveries, and science | [Smart News RSS](https://www.smithsonianmag.com/rss/smart-news/) · [Publisher directory](https://www.smithsonianmag.com/rss/) |
-| The Conversation (US) | Education, school life, society, and the environment | [Education Atom](https://theconversation.com/us/education/articles.atom) · [Environment Atom](https://theconversation.com/us/environment/articles.atom) · [Publisher directory](https://theconversation.com/global/feeds) |
+- **Editor** is a full article-centered workspace with rich text, headings, bold, italic, underline, lists, links, paragraph reordering, find/replace, undo/redo, autosave and restore original. Separate the unchanged original from edited revisions; notes and annotations are optional. Use phone-friendly selection and toolbars on Android, keyboard shortcuts on Windows.
 
-Two optional subscriptions from the same publishers address gaps seen in the [discovery sample](VALIDATION.md#discovery-sample). [Smithsonian Travel](https://www.smithsonianmag.com/rss/travel/) supplements travel searches and [The Conversation Arts & Culture](https://theconversation.com/us/arts/articles.atom) supplements music searches. They start off alongside all other feeds.
+- **Export DOCX** directly saves the current article or chosen revision via the platform file picker. Default filename is the title, with sensible styling and margins, author, publication date, source link and applicable credit. Formatting choices are optional. No student name, course, questions or mandatory handout form.
 
-[Knowable Magazine](https://knowablemagazine.org/rss) is a backup for advanced science reading; check its [usage terms for educators](https://knowablemagazine.org/science-teacher-resources). The [Guardian Content API](https://open-platform.theguardian.com/documentation/search) is a later option for historical or long-tail searches. It requires a key and has [retention restrictions](https://www.theguardian.com/open-platform/terms-and-conditions); it is not part of the permanent offline index or a first-release dependency.
+- **Settings** are for changing publishers, refresh schedule, cache, optional search providers/credentials and reading preferences. Remove Handouts as a feature: no navigation item, handout builder, classroom-specific form, or handout-only DOCX template. The article editor is the only document editing workflow. A New article action supports standalone paste/TXT import and direct export.
 
-**Initial preflight (2026-12-21).** The research environment parsed 256 RSS items from Smart News, 20 from Science News Explores, and 25 Atom entries from each listed The Conversation feed. Two sampled article links each returned HTTP 200 for Smithsonian and The Conversation, while two Science News Explores links returned HTTP 403 in that environment. These checks do not establish school-network access, device compatibility, or reuse rights. Enable a source by default only after checking its feed and original links on the intended network and devices. The [later application run](VALIDATION.md#discovery-sample) records a second observation with different responses.
+- **Offline**: search the retained local index, read Saved articles, edit and export without Internet. Show that remote results are unavailable instead of implying full archive coverage.
 
-Default to permitted metadata and source links. Track attribution, retention and reuse at article level; if rights are unclear, do not import the body. A feed or free-to-read article is not a license to edit or distribute it. [The Conversation's republication rules](https://theconversation.com/global/republishing-guidelines), for example, restrict editing. Do not use article scraping to replace an unavailable feed.
+## 2. Online aggregation
 
-## Architecture
+Introduce a common SearchProvider interface (query, date interval, source, cursor/page, normalized results, coverage and error status). Keep the existing 38 source presets but allow distinct search and subscription endpoints.
 
-- **Clients:** Kotlin Multiplatform, [Compose Multiplatform](https://kotlinlang.org/docs/multiplatform/compose-compatibility-and-versioning.html), and [Miuix](https://compose-miuix-ui.github.io/miuix/guide/multiplatform). Share models, search, draft rules, rights checks, and most UI. Use a split view on Windows and list-to-detail navigation on Android.
-- **Feed ingestion:** Use Ktor Client with RSS/Atom parsers verified on both runtimes. Apply independent timeouts and conditional requests when validators are available. Disable external XML entities, bound response sizes, and never execute feed HTML. Retain the last successful cache when refresh fails.
-- **Local search:** Validate FTS5 on both targets using a bundled SQLite driver as the first candidate. Normalize entries, track updates by source and GUID, and deduplicate by canonical article URL. Rank titles and topic matches ahead of recency. Store drafts and user notes separately from the refreshable cache.
-- **Export:** Use a shared structured handout model and verify the same minimal DOCX output on both platforms. Save through a Windows file dialog or the [Android system document picker](https://developer.android.com/training/data-storage/shared/documents-files#create-file). DOCX is an export format, not draft storage. Word round-trip editing and Office automation are out of scope.
+- **Search RSS/Atom**: query-capable feeds are the preferred keyless transport where available. [WordPress supports search-result feeds](https://developer.wordpress.org/reference/functions/get_search_feed_link/), but each publisher's actual implementation must be tested. Check two different relevant terms, a nonsense term, at least one older hit absent from the ordinary feed, and pagination/date support where claimed. Never assume adding a query parameter changes a fixed feed.
 
-## Milestones and acceptance checks
+- **Publisher API**: add verified keyless structured archives. The [NASA dated posts query](https://www.nasa.gov/wp-json/wp/v2/posts?search=climate&before=2024-01-01T00%3A00%3A00&per_page=3&orderby=relevance&_fields=id,date_gmt,link,title) returned a student-facing text from 2011. Label this NASA archive, not the historical ISS feed. Probe other education, culture and lifestyle publishers before presenting search as a broad aggregation engine.
 
-### 1. Validate discovery before building the full app
+- **Optional cross-site search API**: allow user-configured providers such as [Brave](https://api-dashboard.search.brave.com/documentation/services/web-search) with permitted domain filters, rate/cost controls and securely stored local credentials. Never ship a shared key. The [Guardian terms](https://www.theguardian.com/open-platform/terms-and-conditions) restrict content lifecycle and use; do not make it an in-app provider until the particular native aggregation use is covered.
 
-- Confirm at least two complementary publication feeds and sampled article links on the target school network. Log the final URL, feed type, entry count, newest date, and failures; distinguish unavailable, stale, and irrelevant results.
-- Search 10 textbook themes and five free-form topics. Proposed release gate: at least 10 of 15 queries return two classroom-appropriate results among the first five. If the source mix fails, replace weak sources first. Evaluate a licensed search API only if the remaining gap is older or very specific articles.
+- **Search more** opens publisher-native search or a domain-restricted query in the system browser for providers without a verified structured interface. This is a fallback, not an internally aggregated result list. No scraping of search-engine result pages.
 
-### 2. Build the installable search workflow
+Merge results progressively using normalized canonical URLs, conservative deduplication and provider rank plus direct title/topic relevance. Keep pagination, timeouts, throttling, cancellation and errors independent per provider. New queries cancel outdated work. Remote failures must not hide local or other remote results. Keep temporary search results separate from subscription snapshots and persistent Saved content. Fetch bodies only on demand; a search must not create drafts or documents.
 
-- Implement source settings, feed refresh, local indexing, results, and open-original. Allow custom RSS/Atom URLs and manually saved citations.
-- On both platforms, verify that a second refresh does not duplicate results, one broken feed does not block other sources, and cached search still works offline. Run a packaged FTS5 query against the same synthetic fixture on both targets.
+## 3. Automatic local indexing
 
-### 3. Complete saving, editing, and DOCX export
+The [v1.2.0 feed record](https://github.com/wd-fz/press-shelf/blob/v1.2.0/docs/FEEDS.md) reports 1,555 distinct links from 38 feeds. The current [Library implementation](https://github.com/wd-fz/press-shelf/blob/v1.2.0/shared/src/commonMain/kotlin/org/wd_fz/pressshelf/Library.kt#L169-L203) deletes entries missing from the latest snapshot. Replace this with incremental retention of metadata where permitted.
 
-- Save selected items and drafts across restarts. Support original notes, manual TXT import or paste, and a standalone export path.
-- On each target, export a sourced handout and a second handout made entirely offline. Open both exports in Word and WPS without repair prompts. Verify English headings, mixed-language text, paragraphs, hyperlinks, and attribution. Link-only items must not leak original article bodies into documents.
+- Enable a reviewed default set of complementary subscriptions on new installs, without first-run source selection. Start initial refresh automatically in the background while the search screen is usable. Preserve users' explicit opt-outs during migration.
 
-### 4. Package and pilot
+- Refresh due sources on foreground launch and periodically while the app is running (proposed default six hours); use OS-aware optional background scheduling on Android and respect network/battery constraints. Manual refresh is available but unnecessary for normal use.
 
-- Install the MSI on a Windows computer without development tools or a separate Java installation. Install the APK on a physical Android device. Run the refresh-to-export workflow on both and verify English app strings on a non-English system.
-- Ship the MSI, APK, English setup/build instructions, supported source list, and troubleshooting notes. Use a short classroom pilot to determine whether the next improvement should be source coverage, ranking, or editing.
+- Upsert by source/GUID and canonical URL. Track firstSeen, lastSeen, publication date and retention policy. Preserve older indexed articles when they roll out of RSS. Deduplicate and update the FTS5 index transactionally. Offer retention/storage controls within publisher limits, and expiry where required.
+
+- Preserve the last good cache on errors or empty/invalid feed responses; retain ETag/Last-Modified and bounded concurrency/response sizes. Do not bulk-download full article bodies when refreshing indexes. Cache cleanup never deletes independent saved text or user revisions.
+
+## 4. Article content and editor architecture
+
+**Acquisition.** Opening a result retrieves full permitted text from a verified RSS content field, publisher API, or source-specific HTML extraction where allowed. Retain ordered headings, paragraphs and links; strip navigation, ads, scripts and embeds; exclude third-party photos by default. Verify completeness, not just HTTP success. Use bounded requests, cancellation and safe redirects. The current [FeedParser](https://github.com/wd-fz/press-shelf/blob/v1.2.0/shared/src/jvmSharedMain/kotlin/org/wd_fz/pressshelf/FeedParser.kt) deliberately discards RSS/Atom full-content fields; add a separate body retrieval path without making subscription refresh download bodies.
+
+**Native and original views.** Render structured content in shared Compose. Use a restricted ordinary publisher view on Android and prototype a maintained WebView2 bridge for Windows; always keep the system browser fallback. Follow [Android WebView security guidance](https://developer.android.com/privacy-and-security/risks/insecure-webview-native-bridges) and [WebView2 guidance](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/security). No privileged web/native bridge, application-file access, access-control bypass or generic bulk scraping.
+
+**Saved storage.** Add ArticleContent separate from search records, keyed by canonical URL: source, author, title, timestamp, ordered text blocks, completeness, provenance, rights evidence and content hash. Maintain a durable original snapshot and independently editable document revision where allowed. Autosave and recover after process death. Provide a versioned local backup/import of editable documents; DOCX is not the app's draft backup. Preserve notes when a source cache expires.
+
+**Editor and export.** Shared typed text blocks/runs rather than raw HTML or Word XML. Select a compatible Compose editor only after a working desktop/Android spike. Support the editing interactions above and keep the read-only original distinct. Extend the current OOXML writer for styles, list numbering, safe hyperlinks and headings. A successful direct export contains title, article content and source information without requiring Handout data. Keep standalone paste/import-to-DOCX functional.
+
+## 5. Source capabilities and concrete initial adapters
+
+Track reading the original website, retrieving complete native text, storing offline, exporting unchanged content and adapting content separately per provider/article. Unknown privileges remain disabled; user-owned or authorized imports remain available. Do not claim universal full-text access or editing rights.
+
+Begin with eligible NASA-authored articles (already in the catalog; [usage guidance](https://www.nasa.gov/nasa-brand-center/images-and-media/)) and another complementary candidate such as NOAA's eligible educational materials ([reuse guidance](https://www.noaa.gov/education/resource-collections/about)). Confirm actual endpoints and check exceptions for third-party works.
+
+For The Conversation, Knowable and Mongabay, verify the particular delivery conditions and reuse terms ([The Conversation](https://theconversation.com/global/republishing-guidelines), [Knowable](https://knowablemagazine.org/science-teacher-resources), [Mongabay](https://news.mongabay.com/copyright/creative-commons/)). Where unchanged reproduction is authorized, allow direct export of unchanged text with full credit and separate editable teacher notes; don't silently provide unauthorized adaptations. For restricted/unknown text, show original-page reading and a separate bookmark or user-authorized import. A result card should communicate the available action, not force the user through permission menus on every click.
+
+## 6. Implementation milestones
+
+1. **Online feasibility:** probe catalog search-result RSS, approved APIs and archive searches. Compare actual topic results, historical coverage and permissions. Aim for at least three distinct topic bins (science, school/social, culture/history) with genuine no-key remote aggregation, or report the coverage gap and provide a suitable optional search API. Do not claim support for an unverified endpoint.
+
+2. **Online-first home and automatic index:** build federated search, progressive merging, vetted enabled defaults, auto-refresh, incremental retention and migration. Opening the app should be enough to use Search without configuration.
+
+3. **Complete reader and Saved:** implement on-demand full text, native reader, publisher-page fallback, offline article storage and honest separate bookmarks. Prove at least two complementary full-text providers. Move source notes and independent Saved revisions outside disposable feed cache.
+
+4. **Full editor and direct DOCX:** implement rich editing, original-versus-edited revision, autosave, undo/redo, direct export and editable-library backup. Remove the Handouts navigation, screens, form and creation/export commands, rather than moving or renaming them. Migrate existing handout drafts into ordinary editable documents, preserving title, reading text, citations, questions and notes as normal document blocks. Preserve a recoverable backup before migration; do not delete unmigrated data.
+
+5. **Package and release:** keep the existing signed production workflow, Android 8+ APK and Windows 10/11 x64 MSI. Keep production package ID org.wd_fz.pressshelf, retain its signer and increment versionCode. Run existing CI gates and verify upgrade/draft retention from tagged v1.2.0.
+
+## 7. Acceptance criteria
+
+- **Search quality:** on a clean install, submit 15 textbook/free-form topics immediately without selecting sources or pressing Refresh. Record local and remote evidence separately. Target 10/15 queries with at least two classroom-appropriate results in their top five. Verify older article hits outside current feeds; test date range, pagination, cancellation and independent failures. Teacher scoring and school-network access require actual field tests.
+
+- **Index:** simulate two disjoint rolling feed windows; eligible old records remain searchable and refreshed entries do not duplicate. Cover first-run automatic update, disabled sources, 304, malformed XML, 403/429, empty feed, offline startup, expiry and migration.
+
+- **Reader and Saved:** on Windows and Android verify ten complete articles from at least two eligible sources against original paragraph order and attribution. Save, restart offline and reopen them with intact text. Fail partial-content-as-full cases; verify restricted-source bookmarks and error/fallback states, no unchecked HTML, no body downloads on bulk refresh.
+
+- **Editor/DOCX:** on both targets edit rich text, undo, recover from restart, restore original and export directly without entering a handout. Open Word and WPS files without repair prompts; inspect title, styles, lists, source links, credits and mixed-language text. Test unchanged permitted content, edited authorized content and wholly offline user text. Keep prohibited body insertion out of exports.
+
+- **Upgrade:** verify all existing automated checks, signed APK verification, Windows install, physical Android test and same-package/signer in-place upgrade with disposable v1.2.0 saved items and handout drafts. Confirm old drafts migrate into normal editable documents with no text or attribution loss, and no Handouts tab, route or creation form remains. Verify editable backup/restore and a safe failure path if migration cannot complete. Do not uninstall a user's older app to resolve migration.
+
+Success is not the number of subscriptions or generated handouts. It is how quickly a teacher can find a relevant article online, open a complete readable copy when supported, keep it offline, edit permitted text and export it directly to Word.
