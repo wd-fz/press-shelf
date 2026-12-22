@@ -23,6 +23,8 @@ For verification, compare each extracted file's SHA-256 digest with the value in
 
 ## Choose a theme
 
+[See the Miuix theme screen in dark mode](docs/images/miuix-theme.png)
+
 Open **Theme** from the desktop sidebar or the bottom bar on a phone. Choose **Light**, **Dark** or **Follow system**. Turn on **Enable Monet** to pick a key color, palette style and color specification. The previews follow your choices. **Pure black background** applies in dark Monet mode. The default seed uses the Android system accent on Android 12 and later and PressShelf teal on other devices.
 
 **Page Scale** adjusts the entire interface from 80% to 110%. You can also change the small-screen navigation bar, counts, gestures and the number of lines shown for permitted article previews. These choices stay on this device. Your exported documents keep their original formatting.
