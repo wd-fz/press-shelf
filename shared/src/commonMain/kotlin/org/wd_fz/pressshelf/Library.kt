@@ -346,7 +346,7 @@ class Library private constructor(private val db: SQLiteConnection) : AutoClosea
     suspend fun restore(data: ByteArray): Int = withContext(io) {
         if (data.size > MAX_BACKUP_BYTES) throw UserError("Choose a backup up to 32 MiB.")
         val backup = try {
-            Json.decodeFromString<Backup>(data.decodeToString(throwOnInvalidSequence = true))
+            json.decodeFromString<Backup>(data.decodeToString(throwOnInvalidSequence = true))
         } catch (_: Exception) { throw UserError("Not a PressShelf backup.") }
         if (backup.version != 1) throw UserError("Unsupported backup version.")
         var added = 0

@@ -90,9 +90,10 @@ tasks.register<JavaExec>("preflight") {
 
 tasks.register<JavaExec>("archiveCheck") {
     group = "verification"
-    description = "Opt-in network audit of the live search providers and reviewed articles"
+    description = "Opt-in network audit of ranked live search results and their article text"
     val test = kotlin.targets.getByName("jvm").compilations.getByName("test")
     dependsOn("jvmTestClasses")
     classpath = files(test.output.allOutputs, test.runtimeDependencyFiles)
     mainClass.set("org.wd_fz.pressshelf.ArchiveCheckKt")
+    if (providers.gradleProperty("allFeeds").orNull == "true") args("--catalog")
 }

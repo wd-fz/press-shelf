@@ -1,7 +1,6 @@
 package org.wd_fz.pressshelf
 
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 @Serializable
 enum class Style { Paragraph, Heading, Subheading, Bullet, Number }
@@ -67,20 +66,27 @@ data class Revision(val title: String = "", val blocks: List<Block> = listOf(Blo
 }
 
 @Serializable
-enum class Permission { Personal, Adapt, Unchanged }
+enum class Permission { Personal, Adapt, Unchanged, ReadOnly }
 
 @Serializable
 data class ArticleContent(
     val original: Revision,
     val citation: Citation? = null,
     val provenance: String = "Personal text",
-    val permission: Permission = Permission.Personal,
+    val permission: Permission = if (citation == null) Permission.Personal else Permission.ReadOnly,
     val id: String = citation?.key ?: newId(),
     val fetched: Long = nowMillis(),
-    val hash: String = digest(Json.encodeToString(original)),
     val complete: Boolean = true,
 ) {
-    val editable get() = complete && permission != Permission.Unchanged
+    val reusable get() = complete && permission != Permission.ReadOnly
+    val editable get() = reusable && permission != Permission.Unchanged
+
+    // Opening a public page never grants reuse rights. Only an explicit import can do this.
+    fun authorizedImport(adapt: Boolean): ArticleContent {
+        require(complete && permission == Permission.ReadOnly && citation != null)
+        return copy(permission = if (adapt) Permission.Adapt else Permission.Unchanged,
+            provenance = "User-authorized import · $provenance")
+    }
 }
 
 @Serializable
@@ -97,11 +103,12 @@ data class Document(
     fun original() = copy(revision = content.original)
     fun validate() {
         val c = content.citation
-        if (!content.complete || (!content.editable && changed) ||
-            (c != null && (webLink(c.url) == null || id != c.key)) ||
-            content.hash != digest(Json.encodeToString(content.original)) ||
-            id.isBlank() || (c == null && (id.contains("://") || content.permission != Permission.Personal)) ||
-            (c != null && !approved(content))) throw UserError("This article is incomplete or its source cannot be verified.")
+        if (!content.reusable || (!content.editable && changed))
+            throw UserError("This text is incomplete or restricted to reading.")
+        if (id.isBlank() || (c == null && (id.contains("://") || content.permission != Permission.Personal)) ||
+            (c != null && (webLink(c.url) == null || id != c.key || content.permission == Permission.Personal ||
+                c.title.isBlank() || content.original.blocks.none { it.text.isNotBlank() })))
+            throw UserError("Invalid article or source link.")
         for (v in listOf(content.original, revision)) {
             if (v.blocks.isEmpty() || v.blocks.any { b ->
                     b.marks.any { it.start < 0 || it.end <= it.start || it.end > b.text.length ||
@@ -110,9 +117,6 @@ data class Document(
         }
     }
 }
-
-internal expect fun digest(value: String): String
-internal expect fun approved(content: ArticleContent): Boolean
 
 @Serializable
 internal data class Backup(val version: Int, val documents: List<Document>, val bookmarks: List<SavedArticle>)

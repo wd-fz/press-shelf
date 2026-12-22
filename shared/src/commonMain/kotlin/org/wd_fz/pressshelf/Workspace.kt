@@ -28,11 +28,13 @@ class Workspace(
     private val path: String,
     private val autoIndex: Boolean = true,
     private val providers: List<SearchProvider> = archives,
+    private val reader: (suspend (Article) -> ArticleContent)? = null,
 ) {
     private var opened: Library? = null
     private val library get() = checkNotNull(opened)
     private val http = lazy { feedClient() }
     private val client by http
+    private val articleHttp = lazy { articleClient() }
     private val sessions = providers.associate { it.id to ProviderSession(it) }
     private var searchJob: Job? = null
     private var autoSave: Job? = null
@@ -78,6 +80,8 @@ class Workspace(
     var current by mutableStateOf<Document?>(null)
         private set
     var bodyStatus by mutableStateOf("")
+        private set
+    var retrieving by mutableStateOf(false)
         private set
     var editing by mutableStateOf(false)
         private set
@@ -154,6 +158,7 @@ class Workspace(
         page = to
         sourceId = null
         bodyJob?.cancel()
+        retrieving = false
         article = null
         current = null
         editing = false
@@ -194,6 +199,7 @@ class Workspace(
         if (!prefs.online) {
             refreshJob?.cancel()
             bodyJob?.cancel()
+            retrieving = false
             if (article != null && current == null) bodyStatus = "Offline · Online requests disabled"
         }
         if (old.online != prefs.online || old.disabled != prefs.disabled) find(search)
@@ -205,7 +211,7 @@ class Workspace(
     }
 
     private fun merge() {
-        results = mergeResults(search, listOf(local, reviewedMatches(search)) + remote.keys.sorted().map { remote.getValue(it).hits })
+        results = mergeResults(search, listOf(local) + remote.keys.sorted().map { remote.getValue(it).hits })
     }
 
     fun find(request: Search) {
@@ -347,25 +353,26 @@ class Workspace(
             article = item
             val key = item.citation.key
             current = documents.find { it.id == key }
-            val entry = reviewed[key]
             when {
                 current != null -> Unit
-                entry == null -> bodyStatus = "Full text available only at the publisher"
                 !prefs.online -> bodyStatus = "Offline · Connect to retrieve this article"
                 else -> {
-                    bodyStatus = "Retrieving full text…"
+                    bodyStatus = "Loading article…"
+                    retrieving = true
                     bodyJob = scope.launch {
                         try {
-                            val content = withContext(Dispatchers.IO) { readApproved(fetch(client, entry.endpoint), entry) }
+                            val content = reader?.invoke(item) ?: retrieveArticle(articleHttp.value, item)
                             ensureActive()
                             val old = bookmarks.find { it.citation.key == key }?.notes
                             val notes = listOfNotNull(old?.introduction, old?.vocabulary, old?.questions)
                                 .filter { it.isNotBlank() }.joinToString("\n")
                             current = Document(content, notes = notes)
-                            bodyStatus = ""
+                            bodyStatus = if (content.complete) "" else "Only part of the article may be visible."
                         } catch (e: Exception) {
                             ensureActive()
-                            bodyStatus = (e as? UserError)?.message ?: "Full text unavailable · Check your connection"
+                            bodyStatus = (e as? UserError)?.message ?: "Could not load the article. Check your connection."
+                        } finally {
+                            if (isActive) retrieving = false
                         }
                     }
                 }
@@ -382,10 +389,12 @@ class Workspace(
     }
 
     fun saveDocument(doc: Document) {
+        val selected = current
         action {
             writes.withLock {
                 library.saveDocument(doc)
                 if (doc.content.citation != null) library.unsave(doc.id)
+                if (selected?.id == doc.id && current === selected) current = doc
                 reloadSaved()
             }
             notify("Saved offline")
@@ -511,6 +520,7 @@ class Workspace(
         searchJob?.cancel()
         extra.values.forEach { it.cancel() }
         if (http.isInitialized()) client.close()
+        if (articleHttp.isInitialized()) articleHttp.value.close()
         opened?.close()
         opened = null
     }

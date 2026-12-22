@@ -13,9 +13,9 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class WorkflowTest {
-    private class Table(onImport: ((String) -> Unit)? = null) : AutoCloseable {
+    private class Table(reader: (suspend (Article) -> ArticleContent)? = null, onImport: ((String) -> Unit)? = null) : AutoCloseable {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-        val shelf = Workspace(scope, ":memory:", autoIndex = false)
+        val shelf = Workspace(scope, ":memory:", autoIndex = false, reader = reader)
         var exported: Document? = null
         var opened: String? = null
         val actions = DeviceActions(
@@ -244,10 +244,35 @@ class WorkflowTest {
                 onNodeWithText("Show all sources").performClick()
                 onNodeWithText("Science News Explores").assertIsDisplayed()
                 runOnIdle {
-                    assertTrue(shelf.results.all { it.sourceId in setOf("nasa", "noaa") })
+                    assertTrue(shelf.results.isEmpty())
                     assertTrue(shelf.sources.all { it.lastSuccess == null && !it.previewAllowed })
                 }
             }
+        }
+
+    @Test
+    fun phoneReadsUnfamiliarArticleBeforeImportAndOnlyEditsAnAuthorizedCopy() =
+        runDesktopComposeUiTest(width = 380, height = 780) {
+            val hit = Article("custom", "today", Citation("City gardens", "Small journal", "https://journal.example/today"))
+            Table(reader = { ArticleContent(Revision(it.citation.title, listOf(Block("Students grew these flowers."))), it.citation) })
+                .use { table ->
+                    val shelf = table.shelf
+                    setContent { PressShelf(shelf, table.actions, desktop = false) }
+                    waitUntil(timeoutMillis = 10_000) { shelf.ready }
+                    runOnIdle { shelf.select(hit) }
+                    waitUntil(timeoutMillis = 5000) { shelf.current != null }
+                    onNodeWithText("Students grew these flowers.").assertIsDisplayed()
+                    onNodeWithText("Edit").assertDoesNotExist()
+                    onNodeWithText("Export DOCX").assertDoesNotExist()
+                    onNodeWithText("Bookmark").assertIsDisplayed()
+                    onNodeWithText("Save").performClick()
+                    onNodeWithText("Editable copy").performClick()
+                    onNodeWithText("Confirm and save").performClick()
+                    waitUntil(timeoutMillis = 5000) { shelf.documents.size == 1 }
+                    onNodeWithText("Edit").assertIsDisplayed()
+                    onNodeWithText("Export DOCX").performClick()
+                    assertEquals(hit.citation, table.exported?.content?.citation)
+                }
         }
 
     @Test
@@ -257,6 +282,7 @@ class WorkflowTest {
                 val shelf = table.shelf
                 setContent { PressShelf(shelf, table.actions, desktop = false) }
                 waitUntil(timeoutMillis = 10_000) { shelf.ready }
+                runOnIdle { shelf.configure(shelf.prefs.copy(online = false)) }
                 runOnIdle { shelf.select(Article("test", "one", Citation("Restricted", "Paper", "https://example.org/1"))) }
                 onNodeWithText("Export DOCX").assertDoesNotExist()
                 onNodeWithText("Bookmark").performClick()

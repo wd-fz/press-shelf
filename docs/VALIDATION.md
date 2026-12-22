@@ -1,8 +1,21 @@
 # Verification record
 
-## 2.0 redesign
+## 2.0.1 on-demand reader
 
-See the [live search record](ARCHIVE-CHECK.md) and [coverage review](PROVIDERS.md). On the development network 12 default feeds returned 522 links before cross-feed merging. A separate JVM run fetched all 15 reviewed texts, compared each reopened document with its original, validated export restrictions and restored a backup to a second database.
+On 2026-12-22 UTC, a fresh database indexed 523 links from the 12 default feeds before deduplication. The [live report](ARCHIVE-CHECK.md) lists every article selected by ranking. Readable is the extractor’s judgement. It cannot guarantee that every sentence is present or that the publisher permits redistribution.
+
+| Development network | Results | Readable | Partial | Unavailable |
+| --- | ---: | ---: | ---: | ---: |
+| First five results across 15 topics | 75 | 73 | 2 | 0 |
+| First indexed result from each feed, checked separately | 38 | 36 | 2 | 0 |
+
+- Both partial topic hits were short, single-paragraph Global Voices items. The separate catalog sample marked a BBC episode synopsis and a National Geographic Kids gift guide as partial.
+- Compare opening and closing paragraphs, headings, source credit and links against the publisher page. During development the comparison exposed markup quirks including social-sharing layout classes surrounding the entire text, sidebar anchor IDs on section headings and a lead paragraph outside the main text container.
+- A separate [reader audit](PROVIDERS.md#reproduction) fetched 15 ranked results across Archaeology News, Global Voices, NASA and Science News Explores. All 15 passed temporary authorized-import simulation, offline reopen, document equality, DOCX export and backup restoration.
+- The JVM suite passed 44 tests. The desktop suite passed 12, including a live query for **Music** that opened the first result from Global Voices and displayed the first paragraph. The desktop UI also opened the top results for **Ancient Egypt** and **Climate change** in separate runs.
+- The API 26 emulator passed all 15 targeted extraction, article and cancellation tests. Android debug and release lint reported zero errors. The Open XML SDK found zero validation issues in both sample documents.
+
+## 2.0 redesign
 
 The [hosted baseline](https://github.com/wd-fz/press-shelf/actions/runs/50993895731) installed the Windows MSI, ran Android 16 device tests, validated Open XML and compared six parts in each of two exported documents across platforms. Schema migration tests reproduce the v1.2.0 tables and triggers, including a damaged draft that rolls back. The production signing job checks upgrade in place on a disposable emulator.
 
