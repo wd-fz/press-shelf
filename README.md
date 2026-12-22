@@ -14,14 +14,14 @@ Open [GitHub Releases](https://github.com/wd-fz/press-shelf/releases/latest) and
 
 | Target | File | Installation |
 | --- | --- | --- |
-| Windows 10 or 11, x64 | `PressShelf-1.1.0.msi` | Close the app before upgrading. Run the unsigned MSI as the current user, then open **PressShelf** from Start. |
-| Android 8.0+ (API 26) | `PressShelf-1.1.0.apk` | Open the signed APK from Files. Follow the system installer, then open **PressShelf**. |
+| Windows 10 or 11, x64 | `PressShelf-1.2.0.msi` | Close the app before upgrading. Run the unsigned MSI as the current user, then open **PressShelf** from Start. |
+| Android 8.0+ (API 26) | `PressShelf-1.2.0.apk` | Open the signed APK from Files. Follow the system installer, then open **PressShelf**. |
 
 **Upgrading from the Android pilot** — The release installs alongside PressShelf Pilot. Each has a separate private library. Keep the pilot installed if you still need editable drafts. Uninstalling it or clearing its data deletes that work. Exported DOCX files cannot restore drafts.
 
-The optional ZIP contains both installers, example handouts, documentation, licenses and source. Extract it before use. Compare your download's SHA-256 digest with `SHA256SUMS.txt` from the same release. On Windows use `Get-FileHash .\PressShelf-1.1.0.msi -Algorithm SHA256` in PowerShell.
+The optional ZIP contains both installers, example handouts, documentation, licenses and source. Extract it before use. Compare your download's SHA-256 digest with `SHA256SUMS.txt` from the same release. On Windows use `Get-FileHash .\PressShelf-1.2.0.msi -Algorithm SHA256` in PowerShell.
 
-**Android package change in the source tree** — Builds from this branch use `org.wd_fz.pressshelf`. The published v1.1.0 app uses `org.pressshelf`. Android keeps their libraries separate. Keep the old app installed for access to its drafts, notes and subscriptions.
+**Android upgrade from v1.1.0** — Version 1.2.0 uses `org.wd_fz.pressshelf` and installs alongside `org.pressshelf`. Android keeps the two libraries separate. Keep the old app installed to retain its drafts, notes and subscriptions.
 
 ## Settings and appearance
 

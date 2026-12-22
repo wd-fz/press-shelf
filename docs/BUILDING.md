@@ -17,7 +17,7 @@ Clone the repository and run commands from its root. On Windows use `.\gradlew.b
 | --- | --- | --- |
 | Run the desktop app | `./gradlew :desktopApp:run` | Opens a desktop window |
 | Bundle a desktop runtime | `./gradlew :desktopApp:createDistributable` | `desktopApp/build/compose/binaries/main/app/` |
-| Build the Windows x64 installer | `.\gradlew.bat :desktopApp:packageMsi` | `desktopApp\build\compose\binaries\main\msi\PressShelf-1.1.0.msi` |
+| Build the Windows x64 installer | `.\gradlew.bat :desktopApp:packageMsi` | `desktopApp\build\compose\binaries\main\msi\PressShelf-1.2.0.msi` |
 | Build the Android pilot | `./gradlew :androidApp:assemblePilot` | `androidApp/build/outputs/apk/pilot/androidApp-pilot.apk` |
 | Install the pilot on a connected test device | `./gradlew :androidApp:installPilot` | `org.wd_fz.pressshelf.pilot` |
 | Install a debug build | `./gradlew :androidApp:installDebug` | `org.wd_fz.pressshelf.debug` |
