@@ -33,7 +33,15 @@ done
 for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
     adb -e shell settings put global "$scale" 0
 done
-adb -e shell input keyevent 82
+adb -e shell settings put system screen_off_timeout 1800000
+adb -e shell input keyevent KEYCODE_WAKEUP
+adb -e shell wm dismiss-keyguard
+adb -e shell input keyevent KEYCODE_HOME
+# sys.boot_completed can precede the launcher's first frame on a cold emulator.
+for attempt in {1..20}; do
+    if adb -e shell dumpsys window | grep -i 'mCurrentFocus=.*launcher' >/dev/null; then break; fi
+    sleep 1
+done
 namespace=org.wd_fz.pressshelf
 if [[ $# == 1 ]]; then
     package="$namespace"
@@ -43,12 +51,9 @@ else
     adb -e install androidApp/build/outputs/apk/pilot/*.apk
 fi
 component="$package/$namespace.MainActivity"
+adb -e shell wm dismiss-keyguard
 adb -e shell am start -W -n "$component"
 for attempt in {1..10}; do
-    # A freshly booted launcher may take focus back after the first start.
-    if [[ $attempt == 4 ]] && adb -e shell pidof "$package" >/dev/null; then
-        adb -e shell am start -W -n "$component"
-    fi
     if adb -e shell uiautomator dump /sdcard/start.xml >/dev/null &&
         adb -e exec-out cat /sdcard/start.xml >"$RUNNER_TEMP/start.xml" &&
         grep -Fq "package=\"$package\"" "$RUNNER_TEMP/start.xml" &&
@@ -56,6 +61,17 @@ for attempt in {1..10}; do
         grep -Fq 'New handout' "$RUNNER_TEMP/start.xml"; then
         echo "$package opened with an empty library and standalone handout action."
         break
+    fi
+    if [[ $attempt == 1 || $attempt == 4 || $attempt == 10 ]]; then
+        adb -e shell dumpsys window | grep -E 'mCurrentFocus=|mFocusedApp=' || true
+        # This is a fresh emulator with an empty library. Log the visible screen on failure.
+        grep -oE '(package|text|content-desc)="[^"]+"' "$RUNNER_TEMP/start.xml" |
+            sort -u | head -40 || true
+    fi
+    if [[ $attempt == 4 ]] && adb -e shell pidof "$package" >/dev/null; then
+        adb -e shell input keyevent KEYCODE_WAKEUP
+        adb -e shell wm dismiss-keyguard
+        adb -e shell am start -W -n "$component"
     fi
     if [[ $attempt == 10 ]]; then
         adb -e logcat -d -b crash
