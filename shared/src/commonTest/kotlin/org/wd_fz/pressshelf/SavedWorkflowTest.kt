@@ -76,6 +76,29 @@ class SavedWorkflowTest {
     }
 
     @Test
+    fun finishingAnInitiallyEmptySavedDraftSetsTheOriginalInTheReader() = runBlocking {
+        val shelf = Workspace(this, ":memory:", autoIndex = false)
+        try {
+            withTimeout(20_000) {
+                while (!shelf.ready) delay(10)
+                shelf.newArticle()
+                shelf.change(Revision("Title only"))
+                shelf.back()
+                while (shelf.editing) delay(10)
+                val blank = shelf.documents.single()
+                assertFalse(blank.hasOriginal)
+                shelf.read(blank)
+                shelf.edit()
+                shelf.change(original)
+                shelf.back()
+                while (shelf.editing) delay(10)
+                assertEquals(original, shelf.current!!.content.original)
+                assertEquals(shelf.documents.single(), shelf.current)
+            }
+        } finally { shelf.close() }
+    }
+
+    @Test
     fun aPauseInTypingDoesNotFreezeTheFirstFewLettersAsTheOriginal() = runBlocking {
         val shelf = Workspace(this, ":memory:", autoIndex = false)
         try {

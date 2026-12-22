@@ -179,7 +179,10 @@ class Workspace(
         }
 
     fun back() = saveAndLeave {
-        if (returnReader) editing = false else showPage(backTarget)
+        if (returnReader) {
+            current = current?.withOriginal()
+            editing = false
+        } else showPage(backTarget)
     }
 
     internal fun updateTheme(change: SettingsUiState.() -> SettingsUiState) {
