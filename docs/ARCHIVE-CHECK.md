@@ -32,7 +32,7 @@ Local 10 · Archaeology News 8 · Science News Explores 10 · Global Voices 10 �
 
 Local 9 · Archaeology News 1 · Science News Explores 10 · Global Voices 10 · NASA archive 8 · NASA Science 3 · Teaching with the Library 0
 
-- [Afghanistan: Travelling around Balkh province](https://globalvoices.org/2009/06/06/afghanistan-travelling-around-balkh-province/) · Global Voices · Partial · 1 blocks, 19 words
+- [Afghanistan: Travelling around Balkh province](https://globalvoices.org/2009/06/06/afghanistan-travelling-around-balkh-province/) · Global Voices · Partial · 1 block, 19 words
 - [Can Ambitious Public Art Turn Air Travel Into a Joy? This New York City Airport Is Betting $67 Million That It Can](https://www.smithsonianmag.com/smart-news/can-ambitious-public-art-turn-air-travel-into-a-joy-this-new-york-city-airport-is-betting-67-million-that-it-can-180989973/) · Smithsonian Magazine · Smart News · Readable · 17 blocks, 819 words
 - [Attention! Baby on Board: An Interview With a Travelling Blogger Family](https://globalvoices.org/2013/03/25/attention-baby-on-board-interview-with-a-travelling-blogger-family/) · Global Voices · Readable · 23 blocks, 1219 words
 - [‘Travelling with Nannies’ Proves Controversial in Brazil](https://globalvoices.org/2013/01/18/travelling-with-nannies-proves-controversial-in-brazil/) · Global Voices · Readable · 27 blocks, 1250 words
@@ -142,7 +142,7 @@ Local 27 · Archaeology News 10 · Science News Explores 10 · Global Voices 10 
 
 Local 33 · Archaeology News 10 · Science News Explores 10 · Global Voices 10 · NASA archive 9 · NASA Science 0 · Teaching with the Library 10
 
-- [Africa: Should Africa care about space exploration?](https://globalvoices.org/2010/07/29/africa-should-africa-care-about-space-exploration/) · Global Voices · Partial · 1 blocks, 35 words
+- [Africa: Should Africa care about space exploration?](https://globalvoices.org/2010/07/29/africa-should-africa-care-about-space-exploration/) · Global Voices · Partial · 1 block, 35 words
 - [Designing Space Exploration With the Human in Mind](https://www.nasa.gov/centers-and-facilities/johnson/designing-space-exploration-with-the-human-in-mind/) · NASA archive · Readable · 13 blocks, 914 words
 - [NASA, JAXA Reaffirm Cooperation in Space Exploration](https://www.nasa.gov/centers-and-facilities/marshall/nasa-jaxa-reaffirm-cooperation-in-space-exploration/) · NASA archive · Readable · 8 blocks, 557 words
 - [Collaborative Manipulation for Space Exploration and Construction](https://www.nasa.gov/directorates/stmd/space-tech-research-grants/collaborative-manipulation-for-space-exploration-and-construction/) · NASA archive · Readable · 6 blocks, 266 words

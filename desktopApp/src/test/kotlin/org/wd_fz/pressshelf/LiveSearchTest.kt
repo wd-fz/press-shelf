@@ -60,7 +60,9 @@ class LiveSearchTest {
                 waitUntil(timeoutMillis = 25_000) { shelf.search.text == term && shelf.pending.isEmpty() }
                 val selected = runOnIdle { shelf.results.first() }
                 waitForIdle()
-                onNodeWithText(selected.citation.title).assertIsDisplayed().performClick()
+                // A full-title query also appears in the editable search field.
+                val hit = hasText(selected.citation.title) and hasText(selected.citation.publisher) and !hasSetTextAction()
+                onAllNodes(hit).onFirst().assertIsDisplayed().performClick()
                 waitForIdle()
                 assertEquals(selected, shelf.article)
                 waitUntil(timeoutMillis = 30_000) { !shelf.retrieving }
@@ -71,7 +73,7 @@ class LiveSearchTest {
                 onNodeWithText(paragraph.text, substring = true).assertIsDisplayed()
                 onNodeWithText("Bookmark").assertIsDisplayed()
                 onNodeWithText("Open original").assertIsDisplayed()
-                println("$term · ${selected.citation.url} · ${doc.revision.blocks.size} blocks")
+                println("$term · ${selected.citation.url} · ${doc.revision.blocks.size} blocks · complete=${doc.content.complete}")
             } finally {
                 scope.cancel()
                 shelf.close()
