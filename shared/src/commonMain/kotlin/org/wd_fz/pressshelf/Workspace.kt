@@ -462,7 +462,7 @@ class Workspace(
     fun change(revision: Revision, record: Boolean = true) {
         val doc = current ?: return
         if (!editing || !doc.content.editable || revision == doc.revision) return
-        if (revision.blocks.sumOf { it.text.length.toLong() } > MAX_READING_CHARS) {
+        if (revision.textLength > MAX_READING_CHARS) {
             notify("Article too long.", true)
             return
         }

@@ -97,6 +97,41 @@ class ArticleActivityTest {
     }
 
     @Test
+    fun findSelectsAndFormatsOnlyTheChosenOccurrence() {
+        val activity = compose.activity
+        val shelf = compose.runOnUiThread { ViewModelProvider(activity)[ShelfModel::class.java].shelf }
+        compose.waitUntil(timeoutMillis = 45_000) { shelf.ready }
+        compose.onNodeWithText("New article").performClick()
+        compose.onNodeWithContentDescription("Article text").performScrollTo().performTextInput("Bird and bird")
+        val id = compose.runOnIdle { checkNotNull(shelf.current).id }
+        fun click(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
+        try {
+            click("Find")
+            compose.onNodeWithContentDescription("Find").performTextInput("bird")
+            click("Next")
+            click("Select")
+            click("Bold")
+            compose.runOnIdle {
+                assertEquals(listOf(Mark(9, 13, bold = true)), shelf.current!!.revision.blocks.single().marks)
+            }
+            click("Find")
+            compose.onNodeWithContentDescription("Replace with").performScrollTo().performTextInput("owl")
+            click("Replace")
+            compose.runOnIdle {
+                assertEquals(Block("Bird and owl", marks = listOf(Mark(9, 12, bold = true))),
+                    shelf.current!!.revision.blocks.single())
+            }
+            click("Undo")
+            compose.runOnIdle { assertEquals("Bird and bird", shelf.current!!.revision.blocks.single().text) }
+        } finally {
+            compose.runOnUiThread { shelf.saveNow() }
+            compose.waitUntil(timeoutMillis = 30_000) { !shelf.dirty && shelf.documents.any { it.id == id } }
+            compose.runOnUiThread { shelf.remove(id) }
+            compose.waitUntil(timeoutMillis = 30_000) { shelf.documents.none { it.id == id } }
+        }
+    }
+
+    @Test
     fun createRecreateAndExportLocalReading() {
         val activity = compose.activity
         val model = compose.runOnUiThread { ViewModelProvider(activity)[ShelfModel::class.java] }

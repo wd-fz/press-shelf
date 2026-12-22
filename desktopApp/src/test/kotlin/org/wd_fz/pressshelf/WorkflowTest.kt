@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
+import androidx.compose.ui.text.TextRange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -194,6 +195,45 @@ class WorkflowTest {
                     assertTrue(shelf.notice?.failure == true)
                     assertTrue(!shelf.dirty && shelf.documents.isEmpty())
                 }
+            }
+        }
+
+    @Test
+    fun phoneFindsAnOccurrenceThenReplacesOneOrAllWithUndo() =
+        runDesktopComposeUiTest(width = 360, height = 640) {
+            Table().use { table ->
+                val shelf = table.shelf
+                setContent { PressShelf(shelf, table.actions, desktop = false) }
+                waitUntil(timeoutMillis = 10_000) { shelf.ready }
+                onNodeWithText("New article").performClick()
+                val body = onNodeWithContentDescription("Article text")
+                body.performTextInput("Cat cat\nCat")
+                fun open() = onNodeWithText("Find").performScrollTo().performClick()
+                fun click(text: String) = onNodeWithText(text).performScrollTo().performClick()
+                open()
+                onNodeWithContentDescription("Find").performTextInput("Cat")
+                onNodeWithText("1 of 3").assertExists()
+                click("Match case")
+                onNodeWithText("1 of 2").assertExists()
+                click("Previous")
+                onNodeWithText("2 of 2").assertExists()
+                click("Next")
+                click("Next")
+                click("Select")
+                body.assertIsFocused().assert(SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, TextRange(8, 11)))
+                open()
+                onNodeWithText("2 of 2").assertExists()
+                onNodeWithContentDescription("Replace with").performTextInput("Dog")
+                click("Replace")
+                runOnIdle { assertEquals(listOf("Cat cat", "Dog"), shelf.current!!.revision.blocks.map { it.text }) }
+                open()
+                click("Match case")
+                click("Replace all")
+                runOnIdle { assertEquals(listOf("Dog Dog", "Dog"), shelf.current!!.revision.blocks.map { it.text }) }
+                click("Undo")
+                runOnIdle { assertEquals(listOf("Cat cat", "Dog"), shelf.current!!.revision.blocks.map { it.text }) }
+                click("Redo")
+                runOnIdle { assertEquals("Dog Dog", shelf.current!!.revision.blocks.first().text) }
             }
         }
 

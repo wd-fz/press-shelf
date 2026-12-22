@@ -49,20 +49,7 @@ data class Block(val text: String, val style: Style = Style.Paragraph, val marks
 @Serializable
 data class Revision(val title: String = "", val blocks: List<Block> = listOf(Block(""))) {
     val label get() = title.trim().ifBlank { blocks.firstOrNull { it.text.isNotBlank() }?.text?.take(80) ?: "Untitled article" }
-    fun replaceAll(term: String, replacement: String): Revision {
-        if (term.isBlank()) return this
-        return copy(blocks = blocks.map { block ->
-            var current = block
-            var offset = 0
-            while (true) {
-                val i = current.text.indexOf(term, offset, ignoreCase = true)
-                if (i < 0) break
-                current = current.replace(i, i + term.length, replacement)
-                offset = i + replacement.length
-            }
-            current
-        })
-    }
+    fun replaceAll(term: String, replacement: String) = ArticleMatches(this, term).replace(replacement)
 }
 
 // The reader, editor and Word must start a new sequence after any non-numbered block.

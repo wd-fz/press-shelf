@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.semantics.contentDescription
@@ -97,7 +100,16 @@ internal fun Editor() {
     val value = if (buffer.text == text) buffer else TextFieldValue(text, buffer.selection)
     val range = value.selection
     val index = rev.index(range.min)
-    var modal by remember { mutableStateOf("") }
+    var modal by remember(doc.id) { mutableStateOf("") }
+    var find by remember(doc.id) { mutableStateOf(FindInput()) }
+    val articleFocus = remember { FocusRequester() }
+    var focusResult by remember { mutableStateOf(false) }
+    LaunchedEffect(focusResult) {
+        if (focusResult) {
+            articleFocus.requestFocus()
+            focusResult = false
+        }
+    }
     val close = { modal = "" }
 
     fun apply(format: String, link: String? = null) {
@@ -137,26 +149,11 @@ internal fun Editor() {
                 Field(url, "Link address", "https://…") { url = it }
             }
         }
-        "find" -> {
-            var find by remember { mutableStateOf("") }
-            var replace by remember { mutableStateOf("") }
-            Modal("Find and replace", close) {
-                Field(find, "Find") { find = it }
-                Field(replace, "Replace with") { replace = it }
-                val hits = if (find.isBlank()) emptyList() else Regex(Regex.escape(find), RegexOption.IGNORE_CASE)
-                    .findAll(text).map { it.range.first }.toList()
-                Helper("${hits.size} matches")
-                Action("Find next", enabled = hits.isNotEmpty()) {
-                    val start = hits.firstOrNull { it >= range.max } ?: hits.first()
-                    buffer = value.copy(selection = TextRange(start, start + find.length))
-                    close()
-                }
-                Action("Replace all", enabled = hits.isNotEmpty()) {
-                    if (text.length.toLong() + hits.size.toLong() * (replace.length - find.length) > MAX_READING_CHARS)
-                        shelf.notify("Replacement is too long.", true)
-                    else { shelf.change(rev.replaceAll(find, replace)); close() }
-                }
-            }
+        "find" -> FindDialog(rev, text, range.min, find, { find = it }, close) { updated, selection ->
+            if (updated != rev) shelf.change(updated)
+            buffer = TextFieldValue(updated.text(), selection)
+            close()
+            focusResult = true
         }
         "restore" -> Confirm("Restore original?", "Replaces the current revision. You can undo this change.", "Restore", close) {
             shelf.change(doc.content.original)
@@ -213,7 +210,14 @@ internal fun Editor() {
                     buffer = input
                     if (input.text != text) shelf.change(rev.editText(input.text))
                 } else shelf.notify("Article too long.", true)
-            }, Modifier.fillMaxWidth().heightIn(min = 240.dp).semantics { contentDescription = "Article text" },
+            }, Modifier.fillMaxWidth().heightIn(min = 240.dp).focusRequester(articleFocus)
+                .onFocusChanged {
+                    // BasicTextField collapses its selection just before a toolbar button
+                    // receives focus. Keep the range that the user chose for that command.
+                    if (!it.isFocused && !range.collapsed && buffer.text == text && buffer.selection.collapsed)
+                        buffer = buffer.copy(selection = range)
+                }
+                .semantics { contentDescription = "Article text" },
                 visualTransformation = rev.presentation(text), cursorBrush = SolidColor(Accent),
                 textStyle = TextStyle(color = Ink, fontSize = 17.sp, lineHeight = 29.sp),
                 decorationBox = { inner ->
