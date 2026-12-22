@@ -36,6 +36,12 @@ On Windows use Ctrl+B/I/U for bold, italic and underline, Ctrl+K for a link, Ctr
 
 Install over the existing production app. **Do not uninstall it.** Android keeps the package ID `org.wd_fz.pressshelf`. The older `org.pressshelf` app and pilot builds have separate storage. On first upgrade PressShelf creates a sibling `library.db.v1-*.bak` before changing the schema. Old drafts become editable articles in Saved with their text, questions, citations and notes. Existing saved links become bookmarks. Subscription choices are retained. If migration fails, free storage and retry. The old rows remain recoverable. Earlier 2.0 documents and JSON backups keep their original text and revision. See the [field checklist](docs/PILOT.md).
 
+## Android launcher icon
+
+The launcher uses scalable book and ribbon artwork on Android 8 and later. Android 13 and later also include a monochrome layer for launchers with themed icons enabled. The launcher chooses the shape and colors.
+
+![PressShelf adaptive launcher previews with round and rounded masks and sample light and dark system tints](docs/images/android-launcher.png)
+
 ## License
 
 PressShelf is licensed under the [GNU Affero General Public License version 3](LICENSE) (AGPL-3.0-only).

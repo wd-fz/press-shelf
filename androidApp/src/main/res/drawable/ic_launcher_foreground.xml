@@ -1,0 +1,32 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Binding, two curved leaves and the ribbon. The launcher supplies the mask. -->
+    <path android:fillColor="#33022F2A"
+        android:pathData="M27,45Q27,43 29,43H79Q81,43 81,45V69Q81,72 78,72Q65,72 56,77Q54,78 52,77Q43,72 30,72Q27,72 27,69Z" />
+    <path android:fillColor="#79D8BC"
+        android:pathData="M27,43Q27,41 29,41H79Q81,41 81,43V67Q81,70 78,70Q65,70 56,75Q54,76 52,75Q43,70 30,70Q27,70 27,67Z" />
+    <path android:fillColor="#075D50"
+        android:pathData="M29,41H79V65Q79,68 77,68C69,68 62,69.6 54,74.5C46,69.6 39,68 31,68Q29,68 29,65Z" />
+    <path android:pathData="M32.7,34C40.4,34.4 47.5,37.3 52.6,41.6V71.6C46.2,67.6 39,65.6 32.2,65.5Q30,65.5 30,63.3V36.5Q30,33.9 32.7,34Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="43" android:startY="54" android:endX="53" android:endY="54"
+                android:startColor="#FFFFFF" android:endColor="#D9F4EC" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M75.3,34C67.6,34.4 60.5,37.3 55.4,41.6V71.6C61.8,67.6 69,65.6 75.8,65.5Q78,65.5 78,63.3V36.5Q78,33.9 75.3,34Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="55" android:startY="54" android:endX="72" android:endY="54"
+                android:startColor="#B3E7D9" android:endColor="#F1FFF9" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#29015746"
+        android:pathData="M62,37Q67,34.8 72,34.3V57L67,53.4L62,57Z" />
+    <path android:pathData="M61,36.8Q65.6,34.6 71,33.9V55L66,51.4L61,55Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="66" android:startY="34" android:endX="66" android:endY="55"
+                android:startColor="#FFB569" android:endColor="#FF7848" />
+        </aapt:attr>
+    </path>
+</vector>
