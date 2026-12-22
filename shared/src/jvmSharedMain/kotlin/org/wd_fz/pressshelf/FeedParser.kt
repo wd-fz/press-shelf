@@ -13,7 +13,7 @@ private const val MAX_FIELD = 4096
 private const val MAX_PREVIEW = 480
 private val forbidden = Regex("<!(?:DOCTYPE|ENTITY)", RegexOption.IGNORE_CASE)
 
-internal actual fun readFeed(bytes: ByteArray, source: Source, base: String): Feed {
+internal actual fun readFeed(bytes: ByteArray, source: Source, base: String, allowEmpty: Boolean): Feed {
     if (bytes.size > MAX_FEED_BYTES) throw UserError("This feed is larger than 4 MiB.")
     try {
         // Decode once and give SAX a Reader. No alternate encoding can hide a
@@ -44,7 +44,7 @@ internal actual fun readFeed(bytes: ByteArray, source: Source, base: String): Fe
         reader.errorHandler = handler
         reader.setEntityResolver { _, _ -> throw SAXException("External references are disabled.") }
         reader.parse(InputSource(StringReader(xml)))
-        if (handler.entries.isEmpty()) throw UserError("No usable articles. Check the feed address.")
+        if (!allowEmpty && handler.entries.isEmpty()) throw UserError("No usable articles. Check the feed address.")
         return Feed(handler.format, handler.entries)
     } catch (failure: UserError) {
         throw failure

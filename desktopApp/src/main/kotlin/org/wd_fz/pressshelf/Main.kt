@@ -77,7 +77,29 @@ private class DesktopFiles(
     private val scope: CoroutineScope,
     private val shelf: Workspace,
 ) {
-    val actions = DeviceActions(::open, ::importFile, ::export, ::saveWorksheet)
+    private val viewer = File(System.getProperty("compose.application.resources.dir").orEmpty(), "viewer/PressViewer.exe")
+    val actions = DeviceActions(::open, ::importFile, ::export, ::saveBackup, ::restore, ::view, ::credential)
+
+    private fun view(url: String) {
+        if (!viewer.isFile || !url.startsWith("https://")) return open(url)
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { ProcessBuilder(viewer.absolutePath, url).start().waitFor() == 0 }.getOrDefault(false)
+            }
+            if (!ok) open(url)
+        }
+    }
+
+    private suspend fun credential(value: String?): String = withContext(Dispatchers.IO) {
+        check(viewer.isFile)
+        val process = ProcessBuilder(viewer.absolutePath, if (value == null) "--read" else "--store").start()
+        process.outputStream.bufferedWriter().use { output ->
+            if (value != null) output.write(java.util.Base64.getEncoder().encodeToString(value.encodeToByteArray()) + "\n")
+        }
+        val result = process.inputStream.bufferedReader().use { it.readText() }
+        check(process.waitFor() == 0)
+        java.util.Base64.getDecoder().decode(result).decodeToString()
+    }
 
     private fun open(url: String) {
         scope.launch {
@@ -113,12 +135,19 @@ private class DesktopFiles(
         }
     }
 
-    private fun export(draft: Handout) = saveFile("Export to DOCX", draft.fileName(), "docx") {
+    private fun export(draft: Document) = saveFile("Export to DOCX", draft.fileName(), "docx") {
         exportDocx(draft)
     }
 
-    private fun saveWorksheet(text: String) = saveFile("Save pilot worksheet", "PressShelf pilot.txt", "txt") {
-        text.encodeToByteArray()
+    private fun saveBackup(data: ByteArray) = saveFile("Export backup", "PressShelf.json", "json") { data }
+
+    private fun restore() {
+        scope.launch {
+            val selected = choose("Import PressShelf backup", FileDialog.LOAD, "*.json") ?: return@launch
+            try {
+                shelf.restore(withContext(Dispatchers.IO) { selected.inputStream().use(::readBackup) })
+            } catch (_: Exception) { shelf.notify("Cannot read backup.", true) }
+        }
     }
 
     private fun saveFile(title: String, name: String, extension: String, bytes: () -> ByteArray) {

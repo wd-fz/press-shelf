@@ -66,7 +66,7 @@ private fun ShelfContent(shelf: Workspace, actions: DeviceActions, desktop: Bool
     // The safe-area margins remain visible through Android's transparent system bars.
     // Match the page beneath them, including the Miuix scaffolds' surface color.
     val edgeColor = when (shelf.page) {
-        Page.Discover -> if (shelf.ready && shelf.emptyLibrary) Paper else Panel
+        Page.Discover, Page.Saved -> Paper
         Page.Settings, Page.Theme -> Paper
         else -> Panel
     }
@@ -92,7 +92,7 @@ private fun ShelfContent(shelf: Workspace, actions: DeviceActions, desktop: Bool
     }
 }
 
-private val sidebarPages = listOf(Page.Discover, Page.Saved, Page.Handouts, Page.Sources, Page.Settings)
+private val sidebarPages = listOf(Page.Discover, Page.Saved, Page.Sources, Page.Settings)
 
 @Composable
 private fun Navigation(systemBack: @Composable (BackMotion) -> Unit) {
@@ -105,7 +105,7 @@ private fun Navigation(systemBack: @Composable (BackMotion) -> Unit) {
                 Sidebar()
                 Box(Modifier.fillMaxHeight().width(1.dp).background(Line))
             }
-            val motion = key(shelf.page, shelf.showingDetail, wide) {
+            val motion = key(shelf.page, shelf.showingDetail, shelf.editing, wide) {
                 val scope = rememberCoroutineScope()
                 remember(shelf) { BackMotion(shelf, scope, wide) }
             }
@@ -114,13 +114,16 @@ private fun Navigation(systemBack: @Composable (BackMotion) -> Unit) {
                 .then(if (shelf.canGoBack && shelf.theme.enableSwipeDismiss) Modifier.edgeBack(motion) else Modifier)
             CompositionLocalProvider(LocalBackMotion provides motion) {
                 Box(pane) {
-                    if (wide) PageContent(shelf.page)
+                    if (shelf.editing && wide) Editor()
+                    else if (wide) PageContent(shelf.page)
                     else if (!shelf.canGoBack) ShelfPager(shelf, shelf.page)
                     else if (shelf.page == Page.Sources) {
                         // Reuse the existing filter, query and scroll position for the preview.
                         Sources()
                     } else {
-                        BackLayers(preview = { ShelfPager(shelf, shelf.backTarget) }) { PageContent(shelf.page) }
+                        BackLayers(preview = {
+                            if (shelf.returnReader) Reader() else ShelfPager(shelf, shelf.backTarget)
+                        }) { if (shelf.editing) Editor() else PageContent(shelf.page) }
                     }
                 }
             }
@@ -133,7 +136,7 @@ private fun Navigation(systemBack: @Composable (BackMotion) -> Unit) {
             }
             val foreground = if (notice.failure) MiuixTheme.colorScheme.onError else Panel
             // Reserve space outside the editor. A temporary message must not
-            // intercept the next tap on Start handout or Export to DOCX.
+            // intercept the next tap on Export DOCX.
             Row(
                 Modifier.fillMaxWidth().background(if (notice.failure) DangerText else Ink)
                     .semantics { liveRegion = LiveRegionMode.Polite }.padding(start = 16.dp, end = 6.dp),
@@ -159,7 +162,7 @@ private fun Sidebar() {
             Heading("PressShelf", size = 22)
         }
         Gap(32)
-        Action("New handout", Modifier.fillMaxWidth(), Icon.Add) { shelf.newHandout() }
+        Action("New article", Modifier.fillMaxWidth(), Icon.Add) { shelf.newArticle() }
         Gap(25)
         sidebarPages.forEach { page ->
             val active = page == shelf.page || (page == Page.Settings && shelf.page == Page.Theme)
@@ -198,7 +201,6 @@ private fun PageContent(page: Page) {
     when (page) {
         Page.Discover -> Discover()
         Page.Saved -> Saved()
-        Page.Handouts -> Handouts()
         Page.Sources -> Sources()
         Page.Settings -> Settings()
         Page.Theme -> ColorPaletteScreen()

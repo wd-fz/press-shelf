@@ -9,16 +9,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-internal fun sourcedHandout(): Handout {
-    val item = sample.parse(rss).articles.first()
-    return Handout(
-        title = "Cultural heritage & public spaces",
-        sources = listOf(SavedArticle(item.citation.copy(publisher = "School Gazette (sample)"), sampleNotes())),
-    )
-}
-
 class DocumentTest {
-    private fun verify(draft: Handout): Map<String, String> {
+    private fun verify(draft: Document): Map<String, String> {
         val bytes = exportDocx(draft)
         val actual = mutableMapOf<String, String>()
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
@@ -30,42 +22,32 @@ class DocumentTest {
                 actual[file.name] = part.decodeToString()
             }
         }
-        assertEquals(5, actual.size)
+        assertEquals(6, actual.size)
         assertEquals(draft.parts(), actual)
         return actual
     }
 
     @Test
-    fun sourcedHandoutIsCitationsAndTeacherNotesOnly() {
-        val parts = verify(sourcedHandout())
+    fun articleHasRichStylesAndSafeLinks() {
+        val parts = verify(sampleDocument())
         val doc = parts.getValue("word/document.xml")
-        listOf("Jane Doe", "School Gazette (sample)", "2026-03-14", "Sources", "heritage — 遗产", "w:hyperlink")
+        listOf("Jane Doe", "School Gazette", "2026-03-14", "w:hyperlink", "<w:b/>", "<w:i/>", "<w:u ", "<w:numPr>")
             .forEach { assertTrue(it in doc) }
-        assertTrue("utm_source=feed&amp;id=75" in parts.getValue("word/_rels/document.xml.rels"))
-        assertFalse(parts.values.any { "Preview only" in it || "NEVER EXPORT" in it || "alert(" in it })
+        assertTrue("a=1&amp;b=2" in parts.getValue("word/_rels/document.xml.rels"))
+        assertFalse("Name ____" in doc || "Questions" in doc)
     }
 
     @Test
-    fun offlineHandoutSupportsParagraphsAndUnicodeWithoutRelationshipsToTheWeb() {
-        val parts = verify(offlineHandout())
-        val doc = parts.getValue("word/document.xml")
-        listOf("Introduction", "Reading", "Vocabulary", "Discussion questions", "春天", "🌱", "w:pgSz")
-            .forEach { assertTrue(it in doc) }
-        assertTrue("every week.</w:t></w:r></w:p><w:p>" in doc)
-        assertFalse("Sources" in doc)
-        assertFalse("External" in parts.getValue("word/_rels/document.xml.rels"))
-    }
-
-    @Test
-    fun rejectsInvalidLinksAndEscapesText() {
-        val draft = Handout(title = "CON", reading = "<w:object>&\u0000\uFFFF\t中文\uD800")
+    fun offlineUnicodeAndSafeNames() {
+        val draft = Document(ArticleContent(Revision("CON", listOf(Block("<w:object>&\u0000\uFFFF\t中文🌱\uD800")))))
         val doc = verify(draft).getValue("word/document.xml")
-        assertTrue("&lt;w:object&gt;&amp;" in doc)
+        assertTrue("&lt;w:object&gt;&amp;" in doc && "中文🌱" in doc)
         assertTrue("<w:tab/>" in doc)
-        assertEquals("Reading handout.docx", draft.fileName())
+        assertEquals("Article.docx", draft.fileName())
         assertFailsWith<UserError> {
-            exportDocx(draft.withSource(SavedArticle(Citation("title", "site", "file:/invalid"))))
+            exportDocx(draft.copy(revision = Revision("Link", listOf(Block("x", marks = listOf(Mark(0, 1, url = "file:/invalid")))))))
         }
+        assertFailsWith<UserError> { exportDocx(draft.copy(content = draft.content.copy(complete = false))) }
     }
 
     @Test

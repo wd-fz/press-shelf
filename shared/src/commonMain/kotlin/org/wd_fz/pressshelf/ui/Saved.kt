@@ -1,136 +1,197 @@
 package org.wd_fz.pressshelf.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.wd_fz.pressshelf.*
+import top.yukonga.miuix.kmp.basic.Text
 
 @Composable
 internal fun Saved() {
     val shelf = LocalShelf.current
-    val item = shelf.savedEditor
-    var manual by remember { mutableStateOf(false) }
-    if (manual) ManualCitation { manual = false }
-    Pane(
-        list = {
-            Column(Modifier.fillMaxSize()) {
-                PageHeader(if (LocalWide.current) "Saved articles" else "Saved") {
-                    Action("Add citation", icon = Icon.Add, compact = true) { manual = true }
+    var term by remember { mutableStateOf("") }
+    var links by remember { mutableStateOf(false) }
+    Pane(list = {
+        Column(Modifier.fillMaxSize().background(Paper)) {
+            PageHeader("Saved") {
+                if (!LocalWide.current) Action("New article", compact = true, icon = Icon.Add) { shelf.newArticle() }
+            }
+            Column(Modifier.padding(horizontal = 18.dp)) {
+                Field(term, "Search saved", "Title, text, tag or collection", search = true) { term = it }
+                Gap(12)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Choice("Offline · ${shelf.documents.size}", !links) { links = false }
+                    Choice("Bookmarks · ${shelf.bookmarks.size}", links) { links = true }
                 }
-                if (shelf.saved.isEmpty()) {
-                    Empty(Icon.Saved, "No saved articles", "Save a search result or add a citation from an original link. You can write teaching notes for each article.") {
-                        Action("Discover articles", icon = Icon.Find, kind = Kind.Secondary) { shelf.navigate(Page.Discover) }
+                Gap(14)
+            }
+            Rule()
+            LazyColumn(contentPadding = PaddingValues(bottom = LocalBarPadding.current + 16.dp)) {
+                if (links) {
+                    val matches = shelf.bookmarks.filter {
+                        "${it.citation.title} ${it.citation.credit} ${it.notes}".contains(term, true)
+                    }
+                    if (matches.isEmpty()) item { Empty(Icon.Saved, "No bookmarks", "Bookmark publisher links to read later.", false) }
+                    items(matches, key = { it.citation.key }) { item ->
+                        Row(Modifier.fillMaxWidth().clickable { shelf.select(Article("bookmarks", item.citation.key, item.citation)) }
+                            .padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) { Label(item.citation.title, serif = true, size = 18); Helper(item.citation.credit) }
+                            IconAction(Icon.Close, "Remove bookmark") { shelf.unbookmark(item.citation.key) }
+                        }
+                        Rule()
                     }
                 } else {
-                    Rule()
-                    LazyColumn(
-                        Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = LocalBarPadding.current),
-                    ) {
-                        items(shelf.saved, key = { it.citation.key }) { entry ->
-                            val active = entry.citation.key == item?.citation?.key
-                            Column(
-                                Modifier.fillMaxWidth().background(if (active) Highlight else Panel)
-                                    .clickable { if (!active) shelf.editSaved(entry) }.padding(20.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Label(entry.citation.publisher, color = Accent, size = 13, weight = FontWeight.SemiBold)
-                                Heading(entry.citation.title, size = 18)
-                                val status = if (entry.notes == Notes()) "Add notes" else "Includes your notes"
-                                Helper(listOfNotNull(entry.citation.published, status).joinToString(" · "))
+                    val matches = shelf.documents.filter { doc ->
+                        "${doc.revision.label} ${doc.collection} ${doc.tags} ${doc.notes} ${doc.content.citation?.credit.orEmpty()}"
+                            .contains(term, true) || doc.revision.blocks.any { it.text.contains(term, true) }
+                    }
+                    if (matches.isEmpty()) item {
+                        Empty(Icon.Book, "No offline articles", "Save complete articles or create one from your own text.", false)
+                    }
+                    items(matches, key = { it.id }) { doc ->
+                        Column(Modifier.fillMaxWidth().clickable { shelf.read(doc) }.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (doc.collection.isNotBlank()) Tag(doc.collection)
+                            Heading(doc.revision.label, size = 19)
+                            Helper("Updated ${utcDay(doc.updated)} · ${doc.content.citation?.publisher ?: "Personal"}")
+                            if (doc.tags.isNotBlank()) Label(doc.tags, color = Accent, size = 14)
+                        }
+                        Rule()
+                    }
+                }
+            }
+        }
+    }, selected = shelf.article != null) { Reader() }
+}
+
+@Composable
+internal fun Block.styled(open: ((String) -> Unit)? = null): AnnotatedString {
+    val accent = Accent
+    return buildAnnotatedString {
+        append(text)
+        for (mark in marks) {
+            addStyle(SpanStyle(
+                fontWeight = if (mark.bold) FontWeight.Bold else null,
+                fontStyle = if (mark.italic) FontStyle.Italic else null,
+                textDecoration = if (mark.underline || mark.url != null) TextDecoration.Underline else null,
+                color = if (mark.url != null) accent else androidx.compose.ui.graphics.Color.Unspecified,
+            ), mark.start, mark.end)
+            if (mark.url != null && open != null && webLink(mark.url) != null)
+                addLink(LinkAnnotation.Url(mark.url, linkInteractionListener = { open(mark.url) }), mark.start, mark.end)
+        }
+    }
+}
+
+@Composable
+internal fun Reader() {
+    val shelf = LocalShelf.current
+    val actions = LocalActions.current
+    val article = shelf.article
+    if (article == null) {
+        Empty(Icon.Book, "Choose an article", "Select a result to read it here. Offline articles are always available in Saved.")
+        return
+    }
+    val doc = shelf.current
+    val citation = doc?.content?.citation ?: article.citation.takeIf { it.url.isNotBlank() }
+    val stored = doc != null && shelf.documents.any { it.id == doc.id }
+    val bookmark = if (citation != null) shelf.bookmarks.find { it.citation.key == citation.key } else null
+    var modal by remember(article) { mutableStateOf("") }
+    var original by remember(article) { mutableStateOf(false) }
+    val shown = if (original) doc?.original() else doc
+    val prefs = shelf.prefs
+    val close = { modal = "" }
+    when (modal) {
+        "remove" -> if (doc != null) Confirm("Delete offline article?", "Removes the original and your edited version.", "Delete", close) {
+            shelf.remove(doc.id)
+        }
+        "reading" -> Modal("Reading", close) { ReadingPreferences() }
+        "organize" -> if (doc != null) {
+            var tags by remember { mutableStateOf(doc.tags) }
+            var folder by remember { mutableStateOf(doc.collection) }
+            var notes by remember { mutableStateOf(doc.notes) }
+            Modal("Organize", close, "Save", onConfirm = {
+                shelf.organize(doc.copy(tags = tags, collection = folder, notes = notes, updated = nowMillis()))
+                close()
+            }) {
+                Field(folder, "Collection") { folder = it }
+                Field(tags, "Tags", "Separate with commas") { tags = it }
+                Field(notes, "Personal notes", lines = 4, limit = 64000) { notes = it }
+            }
+        }
+    }
+    Column(Modifier.fillMaxSize().background(Paper)) {
+        PageHeader(if (doc == null) "Article" else if (stored) "Saved offline" else "Full text", back = !LocalWide.current) {
+            IconAction(Icon.Book, "Reading settings") { modal = "reading" }
+            if (stored) IconAction(Icon.Trash, "Delete article", DangerText) { modal = "remove" }
+        }
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(key(article) { rememberScrollState() })
+            .padding(horizontal = if (LocalWide.current) 32.dp else 20.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            Heading(shown?.revision?.label ?: article.citation.title, size = 27)
+            if (citation != null) Helper(citation.credit)
+            if (doc == null) {
+                if (article.preview.isNotBlank()) { Tag("Partial preview"); Label(article.preview, size = prefs.font, serif = prefs.serif) }
+                Helper(shelf.bodyStatus)
+                if (citation != null && citation.url.startsWith("https://")) {
+                    Action("View publisher page", kind = Kind.Secondary) { actions.viewPage(citation.url) }
+                }
+                if (article.citation.url.isNotBlank() && article.citation.key in reviewed && shelf.prefs.online)
+                    Action("Retry full text", kind = Kind.Quiet) { shelf.select(article) }
+                bookmark?.let { saved ->
+                    val notes = saved.notes
+                    listOf(notes.introduction, notes.vocabulary, notes.questions).filter { it.isNotBlank() }.forEach { Label(it) }
+                }
+            } else if (shown != null) {
+                if (doc.changed) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Choice("Edited", !original) { original = false }
+                    Choice("Original", original) { original = true }
+                }
+                if (!doc.content.editable) Helper("Original text only · Notes are separate")
+                SelectionContainer {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        var number = 0
+                        for (b in shown.revision.blocks) {
+                            val prefix = when (b.style) {
+                                Style.Bullet -> "•  "
+                                Style.Number -> "${++number}.  "
+                                else -> ""
                             }
-                            Rule()
+                            val heading = b.style == Style.Heading || b.style == Style.Subheading
+                            Text(AnnotatedString(prefix) + b.styled(actions.openOriginal), color = Ink,
+                                fontSize = (prefs.font + if (heading) 4 else 0).sp,
+                                fontFamily = if (prefs.serif) FontFamily.Serif else FontFamily.SansSerif,
+                                fontWeight = if (heading) FontWeight.Bold else FontWeight.Normal,
+                                lineHeight = (prefs.font * 1.65).sp)
                         }
                     }
                 }
+                if (doc.notes.isNotBlank()) { Tag("Personal notes"); Label(doc.notes) }
             }
-        },
-        selected = item != null,
-    ) {
-        if (item == null) {
-            Empty(Icon.Saved, "Your teaching notes", "Choose a saved article to write an introduction, collect words or plan a discussion.")
-        } else key(item.citation.key) { NotesEditor(item) }
-    }
-}
-
-@Composable
-private fun NotesEditor(item: SavedArticle) {
-    val shelf = LocalShelf.current
-    val actions = LocalActions.current
-    var removing by remember { mutableStateOf(false) }
-    if (removing) Confirm(
-        "Remove saved article?", "This removes its citation and notes from Saved articles. Existing handouts keep their copies.",
-        "Remove article", { removing = false },
-    ) { shelf.removeSaved(item) }
-    Column(Modifier.fillMaxSize()) {
-        PageHeader("Your notes", back = !LocalWide.current) {
-            Action("Save notes", compact = true, kind = Kind.Secondary, onClick = shelf::saveNow)
+            if (citation?.rights?.isNotBlank() == true) Helper(citation.rights)
+            Gap(20)
         }
-        Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Heading(item.citation.title, size = 21)
-            Helper(item.citation.credit)
-            Action("Open original", icon = Icon.External, kind = Kind.Secondary, compact = true) {
-                actions.openOriginal(item.citation.url)
+        Rule()
+        FlowRow(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (doc != null && shown != null) {
+                if (!stored) Action("Save", compact = true) { shelf.saveDocument(doc) }
+                if (doc.content.editable) Action("Edit", compact = true, kind = Kind.Secondary) { shelf.edit() }
+                Action("Export DOCX", compact = true) { actions.export(shown) }
+                if (stored) Action("Organize", compact = true, kind = Kind.Quiet) { modal = "organize" }
+            } else if (citation != null) {
+                Action(if (bookmark == null) "Bookmark" else "Bookmarked", enabled = bookmark == null, compact = true) {
+                    shelf.bookmark(SavedArticle(citation))
+                }
             }
-            Rule()
-            Helper("Only the citation and your own notes are used in a handout. The original article stays unchanged.")
-            NotesFields(item.notes, shelf::updateNotes)
-            Action("Remove from saved", icon = Icon.Trash, kind = Kind.Danger) { removing = true }
+            if (citation != null) Action("Open original", kind = Kind.Quiet, compact = true) { actions.openOriginal(citation.url) }
         }
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-            if (!LocalShort.current) {
-                Helper(if (shelf.dirty) "Saving notes…" else "Saved on this device")
-                Gap(8)
-            }
-            Action("Start handout", Modifier.fillMaxWidth(), Icon.Handout) { shelf.newHandout(item) }
-        }
-    }
-}
-
-@Composable
-internal fun NotesFields(notes: Notes, onChange: (Notes) -> Unit) {
-    Field(notes.introduction, "Introduction", "Set the scene for your readers…", lines = 2, limit = 100_000) {
-        onChange(notes.copy(introduction = it))
-    }
-    Field(notes.vocabulary, "Vocabulary", "Add a word and its meaning on each line…", lines = 3, limit = 100_000) {
-        onChange(notes.copy(vocabulary = it))
-    }
-    Field(notes.questions, "Discussion questions", "What should the class discuss?", lines = 3, limit = 100_000) {
-        onChange(notes.copy(questions = it))
-    }
-}
-
-@Composable
-private fun ManualCitation(dismiss: () -> Unit) {
-    val shelf = LocalShelf.current
-    var title by remember { mutableStateOf("") }
-    var publisher by remember { mutableStateOf("") }
-    var url by remember { mutableStateOf("") }
-    var author by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf("") }
-    Modal("Add a citation", dismiss, "Save citation", title.isNotBlank() && publisher.isNotBlank() && url.isNotBlank(), {
-        val citation = Citation(
-            title.trim(), publisher.trim(), url.trim(), author.trim(), date.trim().takeIf { it.isNotBlank() },
-        )
-        shelf.save(citation, openEditor = true, done = dismiss)
-    }) {
-        Field(title, "Article title", limit = 500) { title = it }
-        Field(publisher, "Publisher", limit = 160) { publisher = it }
-        Field(url, "Source link", "https://example.org/article") { url = it }
-        Field(author, "Author (optional)", limit = 300) { author = it }
-        Field(date, "Date (optional)", "YYYY-MM-DD", limit = 10) { date = it }
-        Helper("PressShelf saves the citation without fetching the page.")
     }
 }

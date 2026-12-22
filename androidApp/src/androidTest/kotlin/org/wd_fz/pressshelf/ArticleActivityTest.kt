@@ -27,7 +27,7 @@ import java.io.File
 import java.util.zip.ZipFile
 
 @RunWith(AndroidJUnit4::class)
-class HandoutActivityTest {
+class ArticleActivityTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
@@ -55,7 +55,7 @@ class HandoutActivityTest {
         compose.runOnIdle { dispatcher.onBackPressed() }
         compose.onNodeWithText("Theme").assertIsDisplayed()
         compose.runOnIdle { assertEquals(Page.Settings, shelf.page) }
-        compose.onNodeWithContentDescription("Discover").performClick()
+        compose.onNodeWithContentDescription("Search").performClick()
     }
 
     @Test
@@ -75,12 +75,12 @@ class HandoutActivityTest {
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("Theme").assertIsDisplayed()
         compose.runOnIdle { assertEquals(Page.Settings, shelf.page) }
-        compose.onNodeWithContentDescription("Discover").performClick()
-        compose.onNodeWithText("Choose sources").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Search").performClick()
+        compose.onNodeWithContentDescription("Search articles").assertIsDisplayed()
     }
 
     @Test
-    fun darkWelcomeExtendsBehindTheNavigationBar() {
+    fun darkSearchExtendsBehindTheNavigationBar() {
         val activity = compose.activity
         val shelf = compose.runOnUiThread { ViewModelProvider(activity)[ShelfModel::class.java].shelf }
         compose.waitUntil(timeoutMillis = 45_000) { shelf.ready }
@@ -89,8 +89,8 @@ class HandoutActivityTest {
         compose.onNodeWithText("Dark").performClick()
         if (shelf.theme.miuixMonet) compose.onNodeWithText("Enable Monet").performClick()
         compose.onNodeWithContentDescription("Back").performClick()
-        compose.onNodeWithContentDescription("Discover").performClick()
-        compose.onNodeWithText("Choose sources").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Search").performClick()
+        compose.onNodeWithContentDescription("Search articles").assertIsDisplayed()
         val screen = compose.onRoot().captureToImage().toPixelMap()
         // Sample outside the gesture handle and three-button navigation icons.
         assertEquals(Color.Black, screen[screen.width / 12, screen.height - 3])
@@ -102,11 +102,15 @@ class HandoutActivityTest {
         val model = compose.runOnUiThread { ViewModelProvider(activity)[ShelfModel::class.java] }
         val shelf = model.shelf
         compose.waitUntil(timeoutMillis = 45_000) { shelf.ready }
-        compose.onNodeWithContentDescription("Handouts").performClick()
-        compose.onNodeWithContentDescription("New handout").performClick()
-        compose.onNodeWithContentDescription("Handout title").performTextInput("A local lesson")
-        compose.onNodeWithContentDescription("Reading").performScrollTo().performTextInput("First line.")
-        val id = compose.runOnIdle { checkNotNull(shelf.draft).id }
+        compose.onNodeWithText("New article").performClick()
+        compose.onNodeWithContentDescription("Article title").performTextInput("A local lesson")
+        compose.onNodeWithContentDescription("Article text").performScrollTo().performTextInput("First line.")
+        compose.onNodeWithText("Bold").performClick()
+        compose.onNodeWithText("Undo").performClick()
+        compose.runOnIdle { assertTrue(shelf.current!!.revision.blocks.first().marks.isEmpty()) }
+        compose.onNodeWithText("Redo").performClick()
+        compose.runOnIdle { assertTrue(shelf.current!!.revision.blocks.first().marks.single().bold) }
+        val id = compose.runOnIdle { checkNotNull(shelf.current).id }
         val input = File(activity.cacheDir, "$id.txt")
         try {
             input.writeText("第二行。")
@@ -114,19 +118,19 @@ class HandoutActivityTest {
                 model.importingInto = id
                 model.importText(Uri.fromFile(input))
             }
-            compose.waitUntil(timeoutMillis = 30_000) { shelf.draft?.reading == "First line.\n\n第二行。" }
+            compose.waitUntil(timeoutMillis = 30_000) { shelf.current?.revision?.blocks?.map { it.text } == listOf("First line.", "第二行。") }
         } finally {
             input.delete()
         }
-        compose.onNodeWithText("Save draft").performClick()
-        val draft = compose.runOnIdle { checkNotNull(shelf.draft) }
-        compose.waitUntil(timeoutMillis = 30_000) { !shelf.dirty && shelf.drafts.any { it.id == draft.id } }
+        compose.onNodeWithContentDescription("Save article").performClick()
+        val draft = compose.runOnIdle { checkNotNull(shelf.current) }
+        compose.waitUntil(timeoutMillis = 30_000) { !shelf.dirty && shelf.documents.any { it.id == draft.id } }
         compose.activityRule.scenario.recreate()
-        compose.onNodeWithText("Export to DOCX").assertIsDisplayed()
+        compose.onNodeWithText("Export DOCX").assertIsDisplayed()
         val path = File(activity.noBackupFilesDir, "library.db").absolutePath
         runBlocking {
             Library.open(path).use { db ->
-                assertEquals(draft, db.draft(draft.id))
+                assertEquals(draft, db.documents().single { it.id == draft.id })
             }
         }
         // Use a private test destination. No picker or external storage permission
@@ -144,8 +148,8 @@ class HandoutActivityTest {
             }
         } finally {
             output.delete()
-            compose.runOnUiThread { shelf.deleteHandout(draft.id) }
-            compose.waitUntil(timeoutMillis = 30_000) { shelf.drafts.none { it.id == draft.id } }
+            compose.runOnUiThread { shelf.remove(draft.id) }
+            compose.waitUntil(timeoutMillis = 30_000) { shelf.documents.none { it.id == draft.id } }
         }
     }
 }

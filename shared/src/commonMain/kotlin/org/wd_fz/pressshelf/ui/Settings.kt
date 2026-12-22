@@ -6,7 +6,10 @@ package org.wd_fz.pressshelf.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
+import org.wd_fz.pressshelf.archives
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -42,6 +45,7 @@ internal fun Settings() {
         else -> "Light"
     }
     val enabled = shelf.subscriptions.size
+    val prefs = shelf.prefs
 
     Scaffold(
         topBar = {
@@ -95,6 +99,63 @@ internal fun Settings() {
                     }
                 }
                 item {
+                    SmallTitle("Search and privacy")
+                    Card(Modifier.fillMaxWidth()) {
+                        SwitchPreference(title = "Online requests",
+                            summary = "Send queries to enabled archives and refresh selected feeds. Switch off for local results only.",
+                            checked = prefs.online, onCheckedChange = { shelf.configure(prefs.copy(online = it)) })
+                        archives.forEach { a ->
+                            SwitchPreference(title = a.name, summary = a.coverage,
+                                checked = a.id !in prefs.disabled, onCheckedChange = {
+                                    shelf.configure(prefs.copy(disabled = if (it) prefs.disabled - a.id else prefs.disabled + a.id))
+                                })
+                        }
+                    }
+                }
+                item {
+                    SmallTitle("Optional search")
+                    Card(Modifier.fillMaxWidth()) { BraveSettings() }
+                }
+                item {
+                    SmallTitle("Local index")
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Helper("Refresh due feeds on launch and while running")
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf(0, 6, 12, 24).forEach { hours ->
+                                    Choice(if (hours == 0) "Manual" else "${hours}h", prefs.interval == hours) {
+                                        shelf.configure(prefs.copy(interval = hours))
+                                    }
+                                }
+                            }
+                            Helper("Expire links after last seen · Saved articles are kept")
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf(7, 30, 90, 365).forEach { days ->
+                                    Choice("${days}d", prefs.retention == days) { shelf.configure(prefs.copy(retention = days)) }
+                                }
+                            }
+                        }
+                        if (actions.scheduling) SwitchPreference(title = "Background refresh",
+                            summary = "Automatic schedule only · Unmetered network and battery not low",
+                            checked = prefs.background, onCheckedChange = { shelf.configure(prefs.copy(background = it)) })
+                    }
+                }
+                item {
+                    SmallTitle("Reading")
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp)) { ReadingPreferences() }
+                    }
+                }
+                item {
+                    SmallTitle("Editable backup")
+                    Card(Modifier.fillMaxWidth()) {
+                        ArrowPreference(title = "Export backup", summary = "Articles, originals, edits and bookmarks · Unencrypted JSON",
+                            onClick = { shelf.backup(actions.saveBackup) })
+                        ArrowPreference(title = "Import backup", summary = "Add missing articles without overwriting existing ones",
+                            onClick = actions.importBackup)
+                    }
+                }
+                item {
                     SmallTitle("About PressShelf")
                     Card(Modifier.fillMaxWidth()) {
                         ArrowPreference(
@@ -106,6 +167,43 @@ internal fun Settings() {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun ReadingPreferences() {
+    val shelf = LocalShelf.current
+    val prefs = shelf.prefs
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(16, 18, 21, 24).forEach { size ->
+            Choice("$size", prefs.font == size) { shelf.configure(prefs.copy(font = size)) }
+        }
+        Choice("Serif", prefs.serif) { shelf.configure(prefs.copy(serif = !prefs.serif)) }
+    }
+}
+
+@Composable
+private fun BraveSettings() {
+    val shelf = LocalShelf.current
+    val vault = LocalActions.current.credential
+    val scope = rememberCoroutineScope()
+    var token by remember { mutableStateOf("") }
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Helper("Brave Search · Your own API token. Each manual search costs one request. Credentials stay in protected storage on this device.")
+        Field(token, "API token", "Enter a new token", secret = true) { token = it }
+        fun store(value: String) {
+            if (vault != null) scope.launch {
+                try {
+                    vault(value)
+                    token = ""
+                    shelf.notify(if (value.isBlank()) "Token removed" else "Token saved")
+                } catch (_: Exception) { shelf.notify("Protected storage unavailable.", true) }
+            }
+        }
+        Row {
+            Action("Save token", enabled = token.isNotBlank() && vault != null, compact = true) { store(token.trim()) }
+            Action("Clear", kind = Kind.Quiet, compact = true) { store("") }
         }
     }
 }

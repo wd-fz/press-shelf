@@ -107,15 +107,7 @@ private fun SourceList(
 ) {
     val shelf = LocalShelf.current
     val enabled = shelf.subscriptions.size
-    val actions = LocalActions.current
     var adding by remember { mutableStateOf(false) }
-    var worksheet by remember { mutableStateOf(false) }
-    if (worksheet) Confirm(
-        "Save pilot worksheet?",
-        "This TXT file includes selected feed addresses, article titles and links for 15 searches. " +
-            "Turn off private feeds first. The worksheet excludes previews, notes and drafts. It works offline.",
-        "Choose destination", { worksheet = false },
-    ) { shelf.worksheet(actions.saveWorksheet) }
     if (adding) NewSource(onAdded = reset) { adding = false }
     Column(Modifier.fillMaxSize().background(Panel)) {
         PageHeader("Sources", back = !LocalWide.current) {
@@ -163,23 +155,11 @@ private fun SourceList(
                 }
                 Rule()
             }
-            if (shelf.page == Page.Sources && enabled > 0) {
-                item {
-                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Tag("Classroom pilot")
-                        Helper("Check two original links per feed and review the top five results for 15 teaching topics.")
-                        Action(
-                            if (shelf.preparingWorksheet) "Preparing…" else "Save pilot worksheet",
-                            icon = Icon.Export, kind = Kind.Secondary, enabled = !shelf.sourcesBusy, compact = true,
-                        ) { worksheet = true }
-                    }
-                }
-            }
         }
         if (LocalShort.current) {
             RefreshButton(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), compact = true)
         } else Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)) {
-            Helper(if (enabled == 0) "Choose at least one source to refresh." else "$enabled selected · Downloads only on request")
+            Helper(if (enabled == 0) "Choose at least one source to refresh." else "$enabled selected · Automatic index in Settings")
             Gap(10)
             RefreshButton(Modifier.fillMaxWidth())
             if (!shelf.emptyLibrary) {
@@ -197,8 +177,8 @@ internal fun RefreshButton(modifier: Modifier = Modifier, compact: Boolean = fal
     val shelf = LocalShelf.current
     Action(
         if (shelf.refreshing) "Refreshing…" else "Refresh sources", modifier,
-        icon = Icon.Refresh, enabled = !shelf.sourcesBusy && shelf.subscriptions.isNotEmpty(),
-        compact = compact, onClick = shelf::refresh,
+        icon = Icon.Refresh, enabled = shelf.prefs.online && !shelf.sourcesBusy && shelf.subscriptions.isNotEmpty(),
+        compact = compact, onClick = { shelf.refresh() },
     )
 }
 
@@ -245,7 +225,7 @@ private fun SourceDetail(source: Source) {
         SourcePrompt.Preview -> Confirm(
             "Allow feed previews?",
             "Only enable this if the publisher permits you to keep short summaries on this device. " +
-                "Previews are for local search and never appear in handouts.",
+                "Previews are for local search and never enter exports.",
             "I have permission", close,
         ) { shelf.allowPreviews(source, true) }
         SourcePrompt.Clear, SourcePrompt.Remove -> {
@@ -304,7 +284,7 @@ private fun SourceDetail(source: Source) {
                     modifier = Modifier.semantics { contentDescription = "Allow short previews" }, enabled = !shelf.sourcesBusy,
                 )
             }
-            Helper("Only metadata and links are stored by default. Each successful refresh replaces the previous feed snapshot. Saved citations are kept separately.")
+            Helper("Only metadata and links are stored by default. Older links stay until expiry. Offline articles and bookmarks are independent.")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (source.count > 0) Action("Clear cache", kind = Kind.Secondary, enabled = !shelf.sourcesBusy) {
                     prompt = SourcePrompt.Clear

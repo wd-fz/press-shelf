@@ -32,7 +32,7 @@ jobs:
       - name: Validate the DOCX fixtures with the Microsoft Open XML SDK
         shell: pwsh
         run: |
-          $files = @(Get-ChildItem shared/build/reports/handouts/*.docx)
+          $files = @(Get-ChildItem shared/build/reports/articles/*.docx)
           if ($files.Count -ne 2) { throw 'Expected two sample documents' }
           dotnet run --project checks/docx -- $files.FullName
       - name: Check the installed application without system Java
@@ -50,6 +50,7 @@ jobs:
           $app = Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter PressShelf.exe -ErrorAction SilentlyContinue | Select-Object -First 1
           if (!$app) { throw 'No installed PressShelf launcher found' }
           if (!(Test-Path (Join-Path $app.DirectoryName 'runtime/bin/server/jvm.dll'))) { throw 'Missing JVM' }
+          if (!(Get-ChildItem $app.DirectoryName -Recurse -Filter PressViewer.exe)) { throw 'Missing WebView2 viewer' }
           $env:JAVA_HOME = ''
           $env:JAVA_TOOL_OPTIONS = '-Duser.language=zh -Duser.country=CN'
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
@@ -207,7 +208,11 @@ jobs:
         with:
           path: source
           persist-credentials: false
-      - name: Install and launch the signed release on Android 16
+      - name: Download the previous production APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v1.2.0 --repo "$GITHUB_REPOSITORY" --pattern PressShelf-1.2.0.apk
+      - name: Verify signed upgrade from v1.2.0 on Android 16
         run: bash source/checks/android-emulator.sh PressShelf.apk
       - uses: actions/upload-artifact@v6
         with:

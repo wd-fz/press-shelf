@@ -33,7 +33,7 @@ class DiscoveryTest {
         assertEquals(publications.size, publications.map { canonicalUrl(it.url) }.toSet().size)
         assertTrue(publications.all { it.url.startsWith("https://") && it.coverage.isNotBlank() })
         assertEquals(FeedTopic.entries.toSet() - FeedTopic.Custom, publications.map { it.topic }.toSet())
-        Library.open(":memory:").use { db ->
+        Library.open(":memory:", defaults = false).use { db ->
             assertEquals(publications, db.sources().map { it.publication })
             assertTrue(db.sources().none { it.enabled || it.previewAllowed || it.custom })
             db.addSource("Campus radio", "https://example.org/radio.xml")
@@ -89,9 +89,9 @@ class DiscoveryTest {
 
     @Test
     fun sharedFtsFixtureRanksDeduplicatesAndFilters() = runTest {
-        Library.open(":memory:").use { db ->
+        Library.open(":memory:", defaults = false).use { db ->
             assertTrue(db.sources().none { it.enabled })
-            assertTrue(db.saved().isEmpty() && db.search().isEmpty() && db.drafts().isEmpty())
+            assertTrue(db.saved().isEmpty() && db.search().isEmpty() && db.documents().isEmpty())
             db.load(sample, rss)
             db.load(second, atom)
             db.load(sample, rss)
@@ -109,20 +109,20 @@ class DiscoveryTest {
             assertEquals(2, db.search(Search(period = Period.Week), 1_773_576_000_000).size)
             assertTrue(db.search(Search("!!!")).isEmpty())
             assertTrue(db.search(Search("""():"qq" NEAR* OR -xxx""")).isEmpty())
-            assertTrue(db.drafts().isEmpty())
+            assertTrue(db.documents().isEmpty())
         }
     }
 
     @Test
     fun newerSnapshotReplacesGuidAndDoesNotEraseUserWork() = runTest {
-        Library.open(":memory:").use { db ->
+        Library.open(":memory:", defaults = false).use { db ->
             db.load(sample, rss)
             val c = db.search(Search("garden")).single().citation
             val item = SavedArticle(c, Notes("My introduction"))
             db.save(item)
             db.save(SavedArticle(c))
-            val draft = Handout(title = "My handout", sources = listOf(item))
-            db.saveDraft(draft)
+            val draft = Document(ArticleContent(Revision("My article", listOf(Block("My text")))))
+            db.saveDocument(draft)
             db.load(sample, rss.replace("garden", "park").replace("id=75", "id=76"))
             assertEquals(2, db.search().size)
             assertTrue(db.search(Search("garden")).isEmpty())
@@ -134,9 +134,9 @@ class DiscoveryTest {
             assertNull(db.sources().first().etag)
             assertEquals(item, db.saved().single())
             db.unsave(c.key)
-            assertEquals(draft, db.draft(draft.id))
-            db.deleteDraft(draft.id)
-            assertTrue(db.drafts().isEmpty())
+            assertEquals(draft, db.documents().single())
+            db.deleteDocument(draft.id)
+            assertTrue(db.documents().isEmpty())
         }
     }
 
@@ -167,7 +167,7 @@ class DiscoveryTest {
             }
         }
         Refresh(client).use { refresh ->
-            Library.open(":memory:").use { db ->
+            Library.open(":memory:", defaults = false).use { db ->
                 db.enable(sample.id, true)
                 db.enable(second.id, true)
                 repeat(5) {
@@ -194,7 +194,7 @@ class DiscoveryTest {
             }
         }
         Refresh(client, deadlineMillis = 2_000).use { refresh ->
-            Library.open(":memory:").use { db ->
+            Library.open(":memory:", defaults = false).use { db ->
                 db.enable(sample.id, true)
                 db.enable(second.id, true)
                 val result = refresh.run(db)
@@ -207,7 +207,7 @@ class DiscoveryTest {
 
     @Test
     fun customFeedAndManualCitationValidation() = runTest {
-        Library.open(":memory:").use { db ->
+        Library.open(":memory:", defaults = false).use { db ->
             assertFailsWith<UserError> { db.addSource("local", "file:///tmp/test") }
             db.addSource("School", "https://school.example/feed")
             assertFailsWith<UserError> { db.addSource("Again", "https://SCHOOL.example/feed/") }

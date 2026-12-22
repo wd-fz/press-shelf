@@ -17,8 +17,8 @@ if (args is ["--compare", var left, var right])
         string android = Path.Combine(right, name);
         using var first = ZipFile.OpenRead(windows);
         using var second = ZipFile.OpenRead(android);
-        if (first.Entries.Count != 5 || second.Entries.Count != 5)
-            throw new InvalidDataException("Expected exactly five OOXML parts.");
+        if (first.Entries.Count != 6 || second.Entries.Count != 6)
+            throw new InvalidDataException("Expected exactly six OOXML parts.");
         foreach (var part in first.Entries)
         {
             var peer = second.GetEntry(part.FullName)
@@ -32,7 +32,7 @@ if (args is ["--compare", var left, var right])
             if (!bytes.ToArray().AsSpan().SequenceEqual(other.ToArray()))
                 throw new InvalidDataException($"Different content in {name} / {part.FullName}");
         }
-        Console.WriteLine($"{name} matches across platforms in all five parts.");
+        Console.WriteLine($"{name} matches across platforms in all six parts.");
         paths.Add(windows);
         paths.Add(android);
     }

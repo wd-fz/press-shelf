@@ -169,6 +169,7 @@ internal fun Field(
     lines: Int = 1,
     limit: Int = 4096,
     search: Boolean = false,
+    secret: Boolean = false,
     onChange: (String) -> Unit,
 ) {
     val shelf = LocalShelf.current
@@ -187,6 +188,7 @@ internal fun Field(
                 .border(if (focused) 1.5.dp else 1.dp, if (focused) Accent else Line, Edge)
                 .semantics { contentDescription = label },
             textStyle = TextStyle(color = Ink, fontSize = 15.sp, lineHeight = 23.sp, fontFamily = FontFamily.SansSerif),
+            visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
             singleLine = lines == 1, minLines = lines, maxLines = if (lines == 1) 1 else lines * 2,
             keyboardOptions = if (search) KeyboardOptions(imeAction = ImeAction.Search) else KeyboardOptions.Default,
             keyboardActions = KeyboardActions(onSearch = {

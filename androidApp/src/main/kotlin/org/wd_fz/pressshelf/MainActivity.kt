@@ -31,8 +31,8 @@ private const val DOCX = "application/vnd.openxmlformats-officedocument.wordproc
 
 class ShelfModel(application: Application) : AndroidViewModel(application) {
     val shelf = Workspace(viewModelScope, File(application.noBackupFilesDir, "library.db").absolutePath)
-    var pendingExport: Handout? = null
-    var pendingWorksheet: String? = null
+    var pendingExport: Document? = null
+    var pendingBackup: ByteArray? = null
     var importingInto: String? = null
 
     init {
@@ -60,21 +60,28 @@ class ShelfModel(application: Application) : AndroidViewModel(application) {
         pendingExport = null
         if (uri == null) return
         if (draft == null) {
-            shelf.notify("Reopen your draft to export the document again.", true)
+            shelf.notify("Reopen your article to export the document again.", true)
             return
         }
         write(uri, "DOCX exported.") { exportDocx(draft) }
     }
 
-    fun saveWorksheet(uri: Uri?) {
-        val text = pendingWorksheet
-        pendingWorksheet = null
-        if (uri == null) return
-        if (text == null) {
-            shelf.notify("Return to Sources to save the pilot worksheet again.", true)
-            return
+    fun backup(uri: Uri?) {
+        val data = pendingBackup
+        pendingBackup = null
+        if (uri != null && data != null) write(uri, "Backup saved.") { data }
+    }
+
+    fun restore(uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val bytes = withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openInputStream(uri)?.use(::readBackup)
+                        ?: throw UserError("Cannot read backup.")
+                }
+                shelf.restore(bytes)
+            } catch (_: Exception) { shelf.notify("Could not import backup.", true) }
         }
-        write(uri, "Pilot worksheet saved.") { text.encodeToByteArray() }
     }
 
     private fun write(uri: Uri, message: String, bytes: () -> ByteArray) {
@@ -101,9 +108,8 @@ class MainActivity : ComponentActivity() {
     }
     private val write = registerForActivityResult(ActivityResultContracts.CreateDocument(DOCX)) { model.export(it) }
 
-    private val worksheet = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) {
-        model.saveWorksheet(it)
-    }
+    private val backup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { model.backup(it) }
+    private val restore = registerForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(model::restore) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -141,17 +147,26 @@ class MainActivity : ComponentActivity() {
                     shelf.notify("The system document picker is unavailable.", true)
                 }
             },
-            saveWorksheet = { text ->
-                model.pendingWorksheet = text
-                try {
-                    worksheet.launch("PressShelf pilot.txt")
-                } catch (_: ActivityNotFoundException) {
-                    model.pendingWorksheet = null
+            saveBackup = { data ->
+                model.pendingBackup = data
+                try { backup.launch("PressShelf.json") } catch (_: ActivityNotFoundException) {
+                    model.pendingBackup = null
                     shelf.notify("The system document picker is unavailable.", true)
                 }
             },
+            importBackup = {
+                try { restore.launch(arrayOf("application/json", "text/plain")) }
+                catch (_: ActivityNotFoundException) { shelf.notify("No document picker.", true) }
+            },
+            viewPage = { startActivity(Intent(this, PublisherActivity::class.java).setData(it.toUri())) },
+            credential = { value -> withContext(Dispatchers.IO) { credential(value) } },
+            scheduling = true,
         )
         setContent {
+            val prefs = shelf.prefs
+            androidx.compose.runtime.LaunchedEffect(shelf.ready, prefs.background, prefs.online, prefs.interval) {
+                if (shelf.ready) scheduleRefresh(prefs)
+            }
             val predictive = Build.VERSION.SDK_INT >= 34 && shelf.theme.enablePredictiveBack
             PressShelf(shelf, actions, desktop = false) { motion ->
                 BackHandler(shelf.canGoBack && !predictive) { motion.back() }
@@ -166,6 +181,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        model.shelf.foreground()
     }
 
     override fun onStop() {

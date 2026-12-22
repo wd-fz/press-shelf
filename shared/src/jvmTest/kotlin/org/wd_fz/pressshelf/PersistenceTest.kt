@@ -16,24 +16,24 @@ class PersistenceTest {
     fun cachedSearchAndDraftSurviveRestartWithoutNetwork() = runTest {
         val folder = createTempDirectory().toFile()
         val path = File(folder, "press.db").path
-        val draft = sourcedHandout()
-        val saved = draft.sources.single()
+        val draft = sampleDocument()
+        val saved = SavedArticle(sample.parse(rss).articles.first().citation)
         try {
             Library.open(path).use { db ->
                 db.load(sample, rss)
                 db.save(saved)
-                db.saveDraft(draft)
+                db.saveDocument(draft)
             }
             Library.open(path).use { db ->
                 assertEquals(saved, db.saved().single())
-                assertEquals(draft, db.draft(draft.id))
+                assertEquals(draft, db.documents().single())
                 assertEquals(1, db.search(Search("museum")).size)
                 db.clearCache(sample.id)
             }
             Library.open(path).use { db ->
                 assertTrue(db.search().isEmpty())
                 assertEquals(saved, db.saved().single())
-                assertEquals(draft, db.draft(draft.id))
+                assertEquals(draft, db.documents().single())
             }
         } finally {
             folder.deleteRecursively()
@@ -45,7 +45,7 @@ class PersistenceTest {
         val folder = createTempDirectory().toFile()
         val path = File(folder, "upgrade.db").path
         try {
-            Library.open(path).close()
+            Library.open(path, defaults = false).close()
             // Simulate a library that subscribed before this preset shipped.
             BundledSQLiteDriver().open(path).use { db ->
                 db.execSQL("""UPDATE sources SET id='old-custom',name='Trip ideas',
@@ -70,7 +70,7 @@ class PersistenceTest {
     fun upgradeAndThemeRecoveryKeepOldDrafts() = runTest {
         val folder = createTempDirectory().toFile()
         val path = File(folder, "upgrade.db").path
-        val draft = sourcedHandout()
+        val draft = sampleDocument()
         val selected = SettingsUiState(
             themeMode = 5, colorStyle = "Cmf", keyColor = keyColorOptions.last(), miuixPureBlack = true,
             pageScale = 0.93f, enableNavigationBadge = false, previewMaxLines = 2,
@@ -78,7 +78,7 @@ class PersistenceTest {
             pagerInterceptionMode = 0, enablePredictiveBack = true,
         )
         try {
-            Library.open(path).use { it.saveDraft(draft) }
+            Library.open(path).use { it.saveDocument(draft) }
             BundledSQLiteDriver().open(path).use { it.execSQL("DROP TABLE preferences") }
             Library.open(path).use {
                 assertEquals(SettingsUiState(), it.loadTheme())
@@ -86,12 +86,12 @@ class PersistenceTest {
             }
             Library.open(path).use {
                 assertEquals(selected, it.loadTheme())
-                assertEquals(draft, it.draft(draft.id))
+                assertEquals(draft, it.documents().single())
             }
             BundledSQLiteDriver().open(path).use { it.execSQL("UPDATE preferences SET data='{'") }
             Library.open(path).use {
                 assertEquals(SettingsUiState(), it.loadTheme())
-                assertEquals(draft, it.draft(draft.id))
+                assertEquals(draft, it.documents().single())
             }
         } finally {
             folder.deleteRecursively()
@@ -100,7 +100,7 @@ class PersistenceTest {
 
     @Test
     fun writeSamplesForOfficeChecks() = runTest {
-        val folder = File("build/reports/handouts").apply { mkdirs() }
+        val folder = File("build/reports/articles").apply { mkdirs() }
         verifyInstallation().forEach { (name, bytes) -> File(folder, name).writeBytes(bytes) }
     }
 }

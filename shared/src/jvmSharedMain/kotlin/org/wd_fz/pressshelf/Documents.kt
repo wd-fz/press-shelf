@@ -7,10 +7,10 @@ import java.nio.charset.CharacterCodingException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-fun exportDocx(handout: Handout): ByteArray {
+fun exportDocx(document: Document): ByteArray {
     val output = ByteArrayOutputStream()
     ZipOutputStream(output).use { zip ->
-        handout.parts().forEach { (path, content) ->
+        document.parts().forEach { (path, content) ->
             zip.putNextEntry(ZipEntry(path).apply { time = 946684800000L })
             zip.write(content.toByteArray(Charsets.UTF_8))
             zip.closeEntry()
@@ -43,4 +43,15 @@ fun readPlainText(input: InputStream): String {
     if ('\u0000' in text) throw UserError("Choose a plain text file.")
     if (text.isBlank()) throw UserError("The selected text file is empty.")
     return text.replace("\r\n", "\n").replace('\r', '\n')
+}
+
+fun readBackup(input: InputStream): ByteArray {
+    val output = ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    while (true) {
+        val count = input.read(buffer)
+        if (count < 0) return output.toByteArray()
+        if (output.size() + count > MAX_BACKUP_BYTES) throw UserError("Choose a backup up to 32 MiB.")
+        output.write(buffer, 0, count)
+    }
 }

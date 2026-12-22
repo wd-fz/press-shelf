@@ -15,15 +15,13 @@ import kotlin.test.assertTrue
 class WorkflowTest {
     private class Table(onImport: ((String) -> Unit)? = null) : AutoCloseable {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-        val shelf = Workspace(scope, ":memory:")
-        var exported: Handout? = null
+        val shelf = Workspace(scope, ":memory:", autoIndex = false)
+        var exported: Document? = null
         var opened: String? = null
-        var worksheet: String? = null
         val actions = DeviceActions(
             openOriginal = { opened = it },
             importText = onImport ?: { shelf.appendText(it, "An original paragraph.\n第二段。") },
             export = { exported = it },
-            saveWorksheet = { worksheet = it },
         )
 
         override fun close() {
@@ -53,10 +51,10 @@ class WorkflowTest {
                     assertEquals(0xFF9C27B0.toInt(), shelf.theme.keyColor)
                 }
                 onNodeWithContentDescription("Back").performClick()
-                onNodeWithText("Source code and licenses").assertIsDisplayed()
+                onNodeWithText("Theme").assertIsDisplayed()
                 runOnIdle { assertEquals(Page.Settings, shelf.page) }
-                onNodeWithText("Saved articles").performClick()
-                onNodeWithText("Add citation").assertIsDisplayed()
+                onNodeWithText("Saved").performClick()
+                onNodeWithText("No offline articles").assertIsDisplayed()
             }
         }
 
@@ -80,8 +78,8 @@ class WorkflowTest {
                 runOnIdle { assertEquals(0.93f, shelf.theme.pageScale) }
                 onNodeWithContentDescription("Back").performClick()
                 onNodeWithText("Theme").assertIsDisplayed()
-                onNodeWithContentDescription("Discover").performClick()
-                onNodeWithText("Choose sources").assertIsDisplayed()
+                onNodeWithContentDescription("Search").performClick()
+                onNodeWithContentDescription("Search articles").assertIsDisplayed()
             }
         }
 
@@ -103,35 +101,34 @@ class WorkflowTest {
                 onRoot().performTouchInput { swipe(Offset(3f, 240f), Offset(225f, 240f)) }
                 waitUntil(timeoutMillis = 5_000) { shelf.page == Page.Settings }
                 onNodeWithContentDescription("Settings").assertIsSelected().performTouchInput {
-                    swipe(center, center - Offset(width * 2f, 0f))
+                    swipe(center, center - Offset(width.toFloat(), 0f))
                 }
                 waitUntil(timeoutMillis = 5_000) { shelf.page == Page.Saved }
                 onNodeWithContentDescription("Saved").assertIsSelected()
-                onNodeWithText("Add citation").assertIsDisplayed()
-                onNodeWithContentDescription("Discover").performClick()
-                onNodeWithText("Choose sources").assertIsDisplayed()
+                onNodeWithText("No offline articles").assertIsDisplayed()
+                onNodeWithContentDescription("Search").performClick()
+                onNodeWithContentDescription("Search articles").assertIsDisplayed()
             }
         }
 
     @Test
-    fun phoneShowsFourTabsAndSourcesReturnToWhereTheyOpened() =
+    fun phoneShowsThreeTabsAndReturnsToSettings() =
         runDesktopComposeUiTest(width = 360, height = 720) {
             Table().use { table ->
                 val shelf = table.shelf
                 setContent { PressShelf(shelf, table.actions, desktop = false) }
                 waitUntil(timeoutMillis = 10_000) { shelf.ready }
-                onAllNodes(isSelectable()).assertCountEquals(4)
+                onAllNodes(isSelectable()).assertCountEquals(3)
                 onNodeWithContentDescription("Theme").assertDoesNotExist()
                 onNodeWithContentDescription("Sources").assertDoesNotExist()
-                onNodeWithText("Choose sources").performClick()
-                onNodeWithContentDescription("Back").performClick()
-                onNodeWithContentDescription("Discover").assertIsSelected()
+                onNodeWithText("Handouts").assertDoesNotExist()
+                onNodeWithContentDescription("Search").assertIsSelected()
                 onNodeWithContentDescription("Settings").performClick()
                 onNodeWithText("Sources").performClick()
                 onNodeWithContentDescription("Back").performClick()
                 onNodeWithContentDescription("Settings").assertIsSelected()
-                onNodeWithText("Source code and licenses").performClick()
-                runOnIdle { assertEquals("https://github.com/wd-fz/press-shelf#license", table.opened) }
+                onNodeWithText("Theme").assertIsDisplayed()
+
             }
         }
 
@@ -142,12 +139,12 @@ class WorkflowTest {
                 val shelf = table.shelf
                 setContent { PressShelf(shelf, table.actions, desktop = false) }
                 waitUntil(timeoutMillis = 10_000) { shelf.ready }
-                onNodeWithText("New handout").performClick()
-                onNodeWithContentDescription("Handout title").performTextInput("Keep this draft")
+                onNodeWithText("New article").performClick()
+                onNodeWithContentDescription("Article title").performTextInput("Keep this draft")
                 onRoot().performTouchInput { swipe(Offset(3f, 240f), Offset(50f, 240f)) }
-                onNodeWithContentDescription("Handout title").assertTextContains("Keep this draft")
+                onNodeWithContentDescription("Article title").assertTextContains("Keep this draft")
                 onNodeWithContentDescription("Back").performClick()
-                waitUntil(timeoutMillis = 10_000) { shelf.draft == null && !shelf.dirty }
+                waitUntil(timeoutMillis = 10_000) { shelf.current == null && !shelf.dirty }
                 onNodeWithText("Keep this draft").assertIsDisplayed()
             }
         }
@@ -159,19 +156,19 @@ class WorkflowTest {
                 val shelf = table.shelf
                 setContent { PressShelf(shelf, table.actions, desktop = false) }
                 waitUntil(timeoutMillis = 10_000) { shelf.ready }
-                onNodeWithText("Choose sources").assertIsDisplayed()
-                onNodeWithText("New handout").performClick()
-                onNodeWithContentDescription("Handout title").performTextInput("A class reading")
+                onNodeWithContentDescription("Search articles").assertIsDisplayed()
+                onNodeWithText("New article").performClick()
+                onNodeWithContentDescription("Article title").performTextInput("A class reading")
                 onNodeWithText("Import TXT").performClick()
-                onNodeWithText("Save draft").performClick()
-                waitUntil(timeoutMillis = 10_000) { shelf.drafts.size == 1 && !shelf.dirty }
+                onNodeWithContentDescription("Save article").performClick()
+                waitUntil(timeoutMillis = 10_000) { shelf.documents.size == 1 && !shelf.dirty }
                 onNodeWithContentDescription("Back").performClick()
                 onNodeWithText("A class reading").performClick()
-                waitUntil(timeoutMillis = 10_000) { shelf.draft != null }
-                onNodeWithText("Export to DOCX").performClick()
-                assertEquals("A class reading", table.exported?.title)
-                assertEquals("An original paragraph.\n第二段。", table.exported?.reading)
-                assertTrue(shelf.subscriptions.isEmpty())
+                waitUntil(timeoutMillis = 10_000) { shelf.current != null }
+                onNodeWithText("Export DOCX").performClick()
+                assertEquals("A class reading", table.exported?.revision?.title)
+                assertEquals("An original paragraph.\n第二段。", table.exported?.revision?.blocks?.joinToString("\n") { it.text })
+                assertTrue(shelf.subscriptions.isNotEmpty())
             }
         }
 
@@ -183,44 +180,40 @@ class WorkflowTest {
                 val shelf = table.shelf
                 setContent { PressShelf(shelf, table.actions, desktop = true) }
                 waitUntil(timeoutMillis = 10_000) { shelf.ready }
-                onAllNodesWithText("New handout").onFirst().performClick()
+                onAllNodesWithText("New article").onFirst().performClick()
                 onNodeWithText("Import TXT").performClick()
-                runOnIdle { assertEquals(checkNotNull(shelf.draft).id, requested) }
-                onAllNodesWithText("New handout").onFirst().performClick()
+                runOnIdle { assertEquals(checkNotNull(shelf.current).id, requested) }
+                onAllNodesWithText("New article").onFirst().performClick()
                 runOnIdle {
-                    val current = checkNotNull(shelf.draft)
+                    val current = checkNotNull(shelf.current)
                     assertTrue(current.id != requested)
                     shelf.appendText(requested, "For the previous lesson only.")
-                    assertEquals(current, shelf.draft)
+                    assertEquals(current, shelf.current)
                     assertTrue(shelf.notice?.failure == true)
-                    assertTrue(!shelf.dirty && shelf.drafts.isEmpty())
+                    assertTrue(!shelf.dirty && shelf.documents.isEmpty())
                 }
             }
         }
 
     @Test
-    fun splitViewCanSaveAManualCitationAndStartAHandoutWithNotes() =
+    fun splitViewCanEditUndoRestoreAndExport() =
         runDesktopComposeUiTest(width = 1230, height = 820) {
             Table().use { table ->
                 val shelf = table.shelf
                 setContent { PressShelf(shelf, table.actions, desktop = true) }
                 waitUntil(timeoutMillis = 10_000) { shelf.ready }
-                onNodeWithText("Refresh sources").assertIsNotEnabled()
-                onNodeWithText("Saved articles").performClick()
-                onNodeWithText("Add citation").performClick()
-                onNodeWithContentDescription("Article title").performTextInput("The river")
-                onNodeWithContentDescription("Publisher").performTextInput("School News")
-                onNodeWithContentDescription("Source link").performTextInput("https://example.org/river")
-                onNodeWithText("Save citation").performClick()
-                waitUntil(timeoutMillis = 10_000) { shelf.savedEditor != null }
-                onNodeWithText("Open original").performClick()
-                assertEquals("https://example.org/river", table.opened)
-                onNodeWithContentDescription("Introduction").performTextInput("Discuss the title.")
-                onNodeWithText("Start handout").performClick()
-                waitUntil(timeoutMillis = 10_000) { shelf.draft != null }
-                onNodeWithText("Export to DOCX").performClick()
-                assertEquals("Discuss the title.", table.exported?.sources?.single()?.notes?.introduction)
-                waitUntil(timeoutMillis = 10_000) { shelf.drafts.size == 1 && !shelf.dirty }
+                onNodeWithText("New article").performClick()
+                onNodeWithText("Import TXT").performClick()
+                onNodeWithText("Bold").performClick()
+                runOnIdle { assertTrue(shelf.current!!.revision.blocks.first().marks.single().bold) }
+                onNodeWithText("Undo").performClick()
+                runOnIdle { assertTrue(shelf.current!!.revision.blocks.first().marks.isEmpty()) }
+                onNodeWithText("Redo").performClick()
+                onNodeWithText("Export DOCX").performClick()
+                runOnIdle { assertTrue(table.exported!!.revision.blocks.first().marks.single().bold) }
+                onNodeWithText("Restore original").performScrollTo().performClick()
+                onNodeWithText("Restore").performClick()
+                runOnIdle { assertTrue(!shelf.current!!.changed) }
             }
         }
 
@@ -231,52 +224,46 @@ class WorkflowTest {
                 val shelf = table.shelf
                 setContent { PressShelf(shelf, table.actions, desktop = false) }
                 waitUntil(timeoutMillis = 10_000) { shelf.ready }
-                onNodeWithText("Choose sources").performClick()
+                onNodeWithContentDescription("Settings").performClick()
+                onNodeWithText("Sources").performClick()
                 onNodeWithText("English").performClick()
                 onNodeWithContentDescription("Search sources").performTextInput("BBC listening")
                 val name = "BBC · 6 Minute English"
                 onNodeWithText(name).assertIsDisplayed()
                 onNodeWithText("BBC Sport").assertDoesNotExist()
                 onNodeWithContentDescription("Subscribe to $name").performClick()
-                waitUntil(timeoutMillis = 10_000) { shelf.subscriptions.singleOrNull()?.id == "bbc-english" }
+                waitUntil(timeoutMillis = 10_000) { shelf.subscriptions.any { it.id == "bbc-english" } }
                 onNodeWithText(name).performClick()
                 onNodeWithText("Source details").assertIsDisplayed()
                 onNodeWithContentDescription("Back").performClick()
                 onNodeWithContentDescription("Search sources").assertTextContains("BBC listening")
                 onNodeWithContentDescription("Clear search").performClick()
-                onNodeWithText("Selected (1)").performClick()
+                onNodeWithText("Selected (${shelf.subscriptions.size})").performClick()
                 onNodeWithText(name).assertIsDisplayed()
                 onNodeWithContentDescription("Search sources").performTextInput("no match")
                 onNodeWithText("Show all sources").performClick()
                 onNodeWithText("Science News Explores").assertIsDisplayed()
                 runOnIdle {
-                    assertTrue(shelf.results.isEmpty())
+                    assertTrue(shelf.results.all { it.sourceId in setOf("nasa", "noaa") })
                     assertTrue(shelf.sources.all { it.lastSuccess == null && !it.previewAllowed })
                 }
             }
         }
 
     @Test
-    fun selectableSourcesProduceAnOfflineWorksheetOnlyOnRequest() =
-        runDesktopComposeUiTest(width = 1230, height = 820) {
+    fun bookmarkIsNeverPresentedAsOfflineText() =
+        runDesktopComposeUiTest(width = 360, height = 720) {
             Table().use { table ->
                 val shelf = table.shelf
-                setContent { PressShelf(shelf, table.actions, desktop = true) }
+                setContent { PressShelf(shelf, table.actions, desktop = false) }
                 waitUntil(timeoutMillis = 10_000) { shelf.ready }
-                onAllNodesWithText("Sources").onFirst().performClick()
-                onNodeWithText("Add feed").performClick()
-                onNodeWithContentDescription("Publication name").performTextInput("Campus News")
-                onNodeWithContentDescription("RSS or Atom URL").performTextInput("https://school.example/feed")
-                onAllNodesWithText("Add feed").onLast().performClick()
-                waitUntil(timeoutMillis = 10_000) { shelf.subscriptions.size == 1 }
-                onNode(hasScrollToIndexAction()).performScrollToIndex(shelf.sources.size + 1)
-                onNodeWithText("Save pilot worksheet").performClick()
-                onNodeWithText("Choose destination").performClick()
-                waitUntil(timeoutMillis = 10_000) { table.worksheet != null }
-                assertTrue(table.worksheet.orEmpty().contains("Campus News"))
-                assertTrue(table.worksheet.orEmpty().contains("Not refreshed"))
-                assertTrue(shelf.drafts.isEmpty())
-                assertTrue(shelf.results.isEmpty())
+                runOnIdle { shelf.select(Article("test", "one", Citation("Restricted", "Paper", "https://example.org/1"))) }
+                onNodeWithText("Export DOCX").assertDoesNotExist()
+                onNodeWithText("Bookmark").performClick()
+                waitUntil(timeoutMillis = 5000) { shelf.bookmarks.size == 1 }
+                runOnIdle { assertTrue(shelf.documents.isEmpty()) }
+                onNodeWithText("Open original").performClick()
+                assertEquals("https://example.org/1", table.opened)
             }
         }
 }

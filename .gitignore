@@ -11,3 +11,6 @@ local.properties
 
 /checks/docx/bin/
 /checks/docx/obj/
+
+/desktopApp/viewer/bin/
+/desktopApp/viewer/obj/
