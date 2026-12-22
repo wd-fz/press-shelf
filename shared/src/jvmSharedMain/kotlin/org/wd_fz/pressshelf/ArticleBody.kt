@@ -42,6 +42,10 @@ private fun Element.isNoise(): Boolean {
 internal fun Html.articleRoot(): Element {
     val body = body()
     body.select(irrelevant).remove()
+    // An anchor wrapping whole paragraphs is a linked card. Its text otherwise
+    // looks like unlinked prose and can outweigh the article that precedes it.
+    // Inline anchors inside a paragraph remain available to the reader.
+    body.select("a[href]:has(p)").remove()
     for (el in body.select("[id],[class],[style]")) {
         if (el != body && el.isNoise()) el.remove()
     }

@@ -38,7 +38,7 @@ Short text, synopsis pages, pagination, a matching feed preview and other trunca
 
 A public article does not automatically grant reuse rights. Check the author, license, third-party material, attribution, permitted changes and distribution method. For example, see the [Conversation guidelines](https://theconversation.com/global/republishing-guidelines), [Knowable guidelines](https://knowablemagazine.org/republish) and [Mongabay terms](https://news.mongabay.com/copyright/creative-commons/). PressShelf cannot satisfy custom republication requirements such as logos or tracking code.
 
-[Brave Search](https://api-dashboard.search.brave.com/documentation/services/web-search) is optional. The token is passed only to the fixed API host over HTTPS. Requests are manual, domain-limited and throttled. No shared key or paid calls were used in the audit. The browser fallback launches a site query directly. Neither the app nor a PressShelf server scrapes search-engine result pages.
+[Brave Search](https://api-dashboard.search.brave.com/documentation/services/web-search) is optional. The token is passed only to the fixed API host over HTTPS. Each manual, rate-limited request targets the public domain you enter. The domain can be outside the catalog and your subscriptions. No shared key or paid calls were used in the audit. The browser fallback launches a site query directly. Neither the app nor a PressShelf server scrapes search-engine result pages.
 
 ## Reproduction
 

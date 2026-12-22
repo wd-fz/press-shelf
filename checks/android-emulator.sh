@@ -80,8 +80,27 @@ for attempt in {1..10}; do
         grep -Fq "package=\"$package\"" "$RUNNER_TEMP/start.xml" &&
         grep -Fq 'Search articles' "$RUNNER_TEMP/start.xml" &&
         grep -Fq 'New article' "$RUNNER_TEMP/start.xml"; then
-        echo "$package opened with an search field and standalone article action."
+        echo "$package opened with a search field and standalone article action."
         break
+    fi
+    # On a cold hosted emulator System UI can stall while the app is already
+    # running. Only dismiss that system process's dialog. Keep all app checks.
+    if adb -e shell dumpsys window | grep -E 'mCurrentFocus=.*Application Not Responding: com\.android\.systemui\}' >/dev/null &&
+        grep -Fq "System UI isn't responding" "$RUNNER_TEMP/start.xml"; then
+        python3 - "$RUNNER_TEMP/start.xml" <<'PY'
+import re
+import subprocess
+import sys
+import xml.etree.ElementTree as xml
+
+for node in xml.parse(sys.argv[1]).iter("node"):
+    if node.get("package") == "android" and node.get("text") == "Wait":
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
+        print("Waiting for the emulator's System UI to recover.")
+        subprocess.run(["adb", "-e", "shell", "input", "tap",
+                        str((x1 + x2) // 2), str((y1 + y2) // 2)], check=True)
+        break
+PY
     fi
     if [[ $attempt == 1 || $attempt == 4 || $attempt == 10 ]]; then
         adb -e shell dumpsys window | grep -E 'mCurrentFocus=|mFocusedApp=' || true

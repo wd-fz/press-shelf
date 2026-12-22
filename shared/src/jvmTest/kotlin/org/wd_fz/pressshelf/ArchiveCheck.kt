@@ -27,7 +27,8 @@ fun main(args: Array<String>) = runBlocking {
                             val article = retrieveArticle(reader, hit)
                             val blocks = article.original.blocks
                             val words = blocks.sumOf { it.text.count { ch -> ch == ' ' } + 1 }
-                            (if (article.complete) 0 else 1) to "${blocks.size} blocks, $words words"
+                            val count = if (blocks.size == 1) "1 block" else "${blocks.size} blocks"
+                            (if (article.complete) 0 else 1) to "$count, $words words"
                         } catch (e: Exception) {
                             currentCoroutineContext().ensureActive()
                             2 to ((e as? UserError)?.message ?: "${e.javaClass.simpleName} during retrieval")
