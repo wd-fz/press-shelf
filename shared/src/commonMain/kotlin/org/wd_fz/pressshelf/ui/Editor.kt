@@ -55,31 +55,27 @@ internal fun Revision.editText(value: String): Revision {
 }
 
 @Composable
-private fun Revision.presentation(): VisualTransformation {
-    val original = text()
+private fun Revision.presentation(original: String): VisualTransformation {
+    val markers = listMarkers()
     val positions = IntArray(original.length + 1)
-    val reverse = mutableListOf<Int>()
+    val reverse = IntArray(positions.size + markers.sumOf { it?.prefix?.length ?: 0 })
     val display = AnnotatedString.Builder()
-    var number = 0
     var offset = 0
+    var visual = 0
     for ((i, block) in blocks.withIndex()) {
-        if (i > 0) { display.append("\n"); reverse.add(offset++) }
-        val prefix = when (block.style) {
-            Style.Bullet -> "•  "
-            Style.Number -> "${++number}.  "
-            else -> ""
-        }
+        if (i > 0) { display.append("\n"); reverse[visual++] = offset++ }
+        val prefix = markers[i]?.prefix.orEmpty()
         display.append(prefix)
-        repeat(prefix.length) { reverse.add(offset) }
+        repeat(prefix.length) { reverse[visual++] = offset }
         val start = display.length
         display.append(block.styled())
         if (block.style == Style.Heading || block.style == Style.Subheading)
             display.addStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = if (block.style == Style.Heading) 24.sp else 20.sp),
                 start, display.length)
-        for (j in block.text.indices) { positions[offset] = start + j; reverse.add(offset++) }
+        for (j in block.text.indices) { positions[offset] = start + j; reverse[visual++] = offset++ }
         positions[offset] = display.length
     }
-    reverse.add(offset)
+    reverse[visual] = offset
     val rendered = display.toAnnotatedString()
     val mapping = object : OffsetMapping {
         override fun originalToTransformed(offset: Int) = positions[offset.coerceIn(positions.indices)]
@@ -218,7 +214,7 @@ internal fun Editor() {
                     if (input.text != text) shelf.change(rev.editText(input.text))
                 } else shelf.notify("Article too long.", true)
             }, Modifier.fillMaxWidth().heightIn(min = 240.dp).semantics { contentDescription = "Article text" },
-                visualTransformation = rev.presentation(), cursorBrush = SolidColor(Accent),
+                visualTransformation = rev.presentation(text), cursorBrush = SolidColor(Accent),
                 textStyle = TextStyle(color = Ink, fontSize = 17.sp, lineHeight = 29.sp),
                 decorationBox = { inner ->
                     Box { if (text.isEmpty()) Helper("Type or paste text you have permission to use."); inner() }

@@ -80,14 +80,18 @@ private fun StringBuilder.paragraph(value: String, style: String = "Normal", lin
     append("</w:p>")
 }
 
-private val numbering = buildString {
+private fun numbering(lastSequence: Int) = buildString {
     append("""$XML<w:numbering xmlns:w="$WORD">""")
     listOf("bullet" to "•", "decimal" to "%1.").forEachIndexed { i, (kind, symbol) ->
         append("""<w:abstractNum w:abstractNumId="$i"><w:lvl w:ilvl="0"><w:start w:val="1"/>
             <w:numFmt w:val="$kind"/><w:lvlText w:val="$symbol"/><w:lvlJc w:val="left"/>
             <w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum>""")
     }
-    for (i in 0..1) append("""<w:num w:numId="${i+1}"><w:abstractNumId w:val="$i"/></w:num>""")
+    append("""<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>""")
+    for (id in 2..lastSequence) {
+        append("""<w:num w:numId="$id"><w:abstractNumId w:val="1"/>
+            <w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>""")
+    }
     append("</w:numbering>")
 }
 
@@ -104,6 +108,7 @@ internal fun Document.parts(): Map<String, String> {
         links.append("""<Relationship Id="$id" Type="$REL/hyperlink" Target="${escape(url)}" TargetMode="External"/>""")
         return id
     }
+    val markers = revision.listMarkers()
     val document = buildString {
         append("""<w:document xmlns:w="$WORD" xmlns:r="$REL"><w:body>""")
         paragraph(revision.label, "Title")
@@ -113,13 +118,13 @@ internal fun Document.parts(): Map<String, String> {
             paragraph(c.url, "Credit", link(c.url))
             if (c.rights.isNotBlank()) paragraph(c.rights, "Credit")
         }
-        for (b in revision.blocks) {
+        for ((i, b) in revision.blocks.withIndex()) {
             append("<w:p><w:pPr>")
             when (b.style) {
                 Style.Heading -> append("""<w:pStyle w:val="Section"/>""")
                 Style.Subheading -> append("""<w:pStyle w:val="Source"/><w:outlineLvl w:val="1"/>""")
                 Style.Number, Style.Bullet -> {
-                    val num = if (b.style == Style.Number) 2 else 1
+                    val num = checkNotNull(markers[i]).id
                     append("""<w:numPr><w:ilvl w:val="0"/><w:numId w:val="$num"/></w:numPr>""")
                 }
                 else -> Unit
@@ -158,7 +163,7 @@ internal fun Document.parts(): Map<String, String> {
         "_rels/.rels" to rootRels,
         "word/document.xml" to XML + document,
         "word/styles.xml" to styles,
-        "word/numbering.xml" to numbering,
+        "word/numbering.xml" to numbering(markers.maxOf { it?.id ?: 1 }),
         "word/_rels/document.xml.rels" to links.toString(),
     )
 }

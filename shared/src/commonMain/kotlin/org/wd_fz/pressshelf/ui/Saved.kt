@@ -177,13 +177,9 @@ internal fun Reader() {
                 if (doc.content.permission == Permission.Unchanged) Helper("Original text only · Notes are separate")
                 SelectionContainer {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        var number = 0
-                        for (b in shown.revision.blocks) {
-                            val prefix = when (b.style) {
-                                Style.Bullet -> "•  "
-                                Style.Number -> "${++number}.  "
-                                else -> ""
-                            }
+                        val markers = remember(shown.revision.blocks) { shown.revision.listMarkers() }
+                        for ((i, b) in shown.revision.blocks.withIndex()) {
+                            val prefix = markers[i]?.prefix.orEmpty()
                             val heading = b.style == Style.Heading || b.style == Style.Subheading
                             Text(AnnotatedString(prefix) + b.styled(actions.openOriginal), color = Ink,
                                 fontSize = (prefs.font + if (heading) 4 else 0).sp,

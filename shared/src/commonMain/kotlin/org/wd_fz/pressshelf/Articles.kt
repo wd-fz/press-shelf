@@ -65,6 +65,25 @@ data class Revision(val title: String = "", val blocks: List<Block> = listOf(Blo
     }
 }
 
+// The reader, editor and Word must start a new sequence after any non-numbered block.
+internal data class ListMarker(val id: Int, val prefix: String)
+
+internal fun Revision.listMarkers(): List<ListMarker?> {
+    var id = 1 // Bullets share one definition.
+    var number = 0
+    return blocks.map { block ->
+        if (block.style != Style.Number) number = 0
+        when (block.style) {
+            Style.Bullet -> ListMarker(1, "•  ")
+            Style.Number -> {
+                if (number == 0) id++
+                ListMarker(id, "${++number}.  ")
+            }
+            else -> null
+        }
+    }
+}
+
 @Serializable
 enum class Permission { Personal, Adapt, Unchanged, ReadOnly }
 
