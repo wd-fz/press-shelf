@@ -4,6 +4,7 @@ import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
@@ -69,7 +70,9 @@ class BackgroundRefreshTest {
             // The pager can keep Discover's list composed just off screen.
             compose.onNodeWithTag("settings-list")
                 .performScrollToNode(hasText("Background refresh"))
-            compose.onNodeWithText("Background refresh").performScrollTo().performClick()
+            // Activate the Miuix preference even when its center is under the floating bar.
+            compose.onNodeWithText("Background refresh").performScrollTo().assertIsDisplayed()
+                .performSemanticsAction(SemanticsActions.OnClick)
             compose.waitUntil(timeoutMillis = 10_000) { shelf.prefs.background && manager.getPendingJob(71) != null }
             compose.activityRule.scenario.recreate()
             compose.runOnIdle { assertTrue(shelf.prefs.background) }
