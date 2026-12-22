@@ -4,13 +4,22 @@ import android.app.Application
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -142,8 +151,24 @@ class MainActivity : ComponentActivity() {
             },
         )
         setContent {
-            BackHandler(shelf.showingDetail) { shelf.back() }
-            PressShelf(shelf, actions, desktop = false)
+            val predictive = Build.VERSION.SDK_INT >= 34 && shelf.theme.enablePredictiveBack
+            var progress by remember { mutableFloatStateOf(0f) }
+            BackHandler(shelf.canGoBack && !predictive) { shelf.back() }
+            PredictiveBackHandler(shelf.canGoBack && predictive) { events ->
+                try {
+                    events.collect { progress = it.progress }
+                    shelf.back()
+                } finally {
+                    progress = 0f
+                }
+            }
+            val page = if (predictive && shelf.canGoBack) Modifier.graphicsLayer {
+                translationX = 48.dp.toPx() * progress
+                scaleX = 1f - progress * 0.08f
+                scaleY = scaleX
+                alpha = 1f - progress * 0.3f
+            } else Modifier
+            PressShelf(shelf, actions, desktop = false, pageModifier = page)
         }
     }
 

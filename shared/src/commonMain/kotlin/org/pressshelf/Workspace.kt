@@ -10,9 +10,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.pressshelf.ui.theme.SettingsUiState
 
 enum class Page(val label: String, val shortLabel: String = label) {
-    Discover("Discover"), Saved("Saved articles", "Saved"), Handouts("Handouts"), Sources("Sources")
+    Discover("Discover"), Saved("Saved articles", "Saved"), Handouts("Handouts"), Sources("Sources"), Theme("Theme")
 }
 
 /** File dialogs and browser intents are the only platform interactions from the UI. */
@@ -42,6 +43,12 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
         private set
     var page by mutableStateOf(Page.Discover)
         private set
+
+    var theme by mutableStateOf(SettingsUiState())
+        private set
+    private var persistedTheme = theme
+    private var previousPage = Page.Discover
+    val canGoBack get() = showingDetail || page == Page.Theme
 
     var sources by mutableStateOf(emptyList<Source>())
         private set
@@ -86,6 +93,8 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
         scope.launch {
             try {
                 opened = Library.open(path)
+                theme = library.loadTheme()
+                persistedTheme = theme
                 sources = library.sources()
                 saved = library.saved()
                 drafts = library.drafts()
@@ -120,6 +129,7 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
     }
 
     fun navigate(to: Page) = leaveEditor {
+        if (to == Page.Theme && page != Page.Theme) previousPage = page
         page = to
         sourceId = null
         article = null
@@ -128,7 +138,20 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
         dirty = false
     }
 
-    fun back() = navigate(page)
+    fun back() = navigate(if (page == Page.Theme) previousPage else page)
+
+    internal fun updateTheme(change: SettingsUiState.() -> SettingsUiState) {
+        theme = theme.change().normalized()
+        action { writes.withLock { persistTheme() } }
+    }
+
+    private suspend fun persistTheme() {
+        val snapshot = theme
+        if (persistedTheme != snapshot) {
+            library.saveTheme(snapshot)
+            persistedTheme = snapshot
+        }
+    }
 
     fun find(request: Search) {
         search = request
@@ -328,6 +351,7 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
 
     suspend fun flush(force: Boolean = false) {
         writes.withLock {
+            persistTheme()
             if (!dirty && !force) return@withLock
             val handout = draft
             val current = savedEditor

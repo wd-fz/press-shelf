@@ -1,0 +1,32 @@
+KernelSU Manager theme settings
+
+The PressShelf theme includes code from KernelSU Manager by the KernelSU
+contributors. The upstream source is available at
+https://github.com/tiann/KernelSU/tree/dc48a9d7b929957d5d0204390aaa1d4f6e37f8e6/manager/app/src/main
+
+The combined version of PressShelf containing these files is distributed
+under the GNU General Public License version 3. See KernelSU-GPL-3.0.txt
+for the terms and the disclaimer of warranty. The corresponding source,
+including the build scripts, is available at
+https://github.com/wd-fz/press-shelf
+Use the same commit as the build or release.
+
+Adapted for PressShelf on 2026-12-22 from the following files under
+java/me/weishu/kernelsu within the upstream source.
+
+  ui/theme/Colors.kt, Theme.kt and MiuixTheme.kt
+  ui/screen/colorpalette/ColorPaletteScreen.kt, ColorPaletteUiState.kt
+  and ColorPaletteScreenMiuix.kt
+  ui/component/miuix/ScaleDialog.kt
+  ui/util/BlurExt.kt and TopAppBarScroll.kt
+  ui/screen/settings/SettingsUiState.kt
+  ui/viewmodel/SettingsViewModel.kt and data/repository/SettingsRepositoryImpl.kt
+  ui/MainActivity.kt (display density and pager integration)
+  res/values/strings.xml (English strings under src/main)
+
+PressShelf uses the Miuix implementation. Shared Compose code uses the
+PressShelf navigation model and a local SQLite preference record. The app
+reads Android system accent colors where available. Other devices have a
+fixed default seed. Screen-specific controls apply to article previews and
+library counts. The system bars, predictive back handling, gesture handling
+and settings storage have been adapted for the two PressShelf clients.

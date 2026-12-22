@@ -4,8 +4,8 @@ For installation and first use, start with the [teacher guide](../README.md). Th
 
 ## Prerequisites
 
-- Use a 64-bit JDK 21 with `JAVA_HOME` set. The checked-in wrapper pins Gradle 8.14.3 and its distribution checksum. No global Gradle installation is needed.
-- Install Android SDK Platform 36, Platform Tools and Build Tools 35.0.0 from Android Studio or the command-line tools. Set `ANDROID_HOME` to the SDK directory or use `sdk.dir` in a local `local.properties`.
+- Use a 64-bit JDK 21 with `JAVA_HOME` set. The checked-in wrapper pins Gradle 9.9.3 and its distribution checksum. No global Gradle installation is needed.
+- Install Android SDK Platform 37.2, Platform Tools and Build Tools 37.0.0 from Android Studio or the command-line tools. Set `ANDROID_HOME` to the SDK directory or use `sdk.dir` in a local `local.properties`.
 - Use Windows x64 to create the MSI. Compose uses the Windows JDK's `jpackage` and downloads the WiX tools as part of packaging. A desktop session is needed for interactive use.
 - The first Gradle run downloads plugins and dependencies from the configured repositories. Offline tests use local fixtures. The optional feed check makes HTTPS requests.
 

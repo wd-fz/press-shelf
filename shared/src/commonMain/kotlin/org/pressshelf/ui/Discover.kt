@@ -91,7 +91,7 @@ private fun SearchResults(scroll: LazyListState) {
     if (topics) TopicChoices { topics = false }
     Column(Modifier.fillMaxSize()) {
         PageHeader("Discover") {
-            if (!shelf.sourcesBusy) IconAction(Icon.Refresh, "Refresh sources", background = Mint, onClick = shelf::refresh)
+            if (!shelf.sourcesBusy) IconAction(Icon.Refresh, "Refresh sources", background = Highlight, onClick = shelf::refresh)
         }
         Box(Modifier.padding(horizontal = 20.dp)) {
             Field(request.text, "Search articles", "Topic, textbook unit or keyword", limit = 256, search = true) {
@@ -174,13 +174,13 @@ private fun ResultRow(entry: Article, selected: Boolean, saved: Boolean) {
     val shelf = LocalShelf.current
     val c = entry.citation
     Row(
-        Modifier.fillMaxWidth().background(if (selected) Mint else White)
+        Modifier.fillMaxWidth().background(if (selected) Highlight else Panel)
             .clickable { shelf.select(entry) }.padding(start = 20.dp, end = 10.dp, top = 16.dp, bottom = 16.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Label(c.publisher, color = Teal, weight = FontWeight.SemiBold, size = 13)
+            Label(c.publisher, color = Accent, weight = FontWeight.SemiBold, size = 13)
             Heading(c.title, size = 18)
-            if (entry.preview.isNotBlank()) Label(entry.preview, color = Muted, size = 14, maxLines = 3)
+            if (entry.preview.isNotBlank()) Label(entry.preview, color = Muted, size = 14, maxLines = shelf.theme.previewMaxLines)
             Helper("${c.published ?: "Date unavailable"} · ${entry.use.label}")
             val actions = LocalActions.current
             val host = c.url.substringAfter("://").substringBefore('/')
@@ -189,8 +189,8 @@ private fun ResultRow(entry: Article, selected: Boolean, saved: Boolean) {
                     .semantics { contentDescription = "Open original at $host" }.padding(vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Glyph(Icon.External, Teal, 15)
-                Label(host, color = Teal, size = 13, maxLines = 1)
+                Glyph(Icon.External, Accent, 15)
+                Label(host, color = Accent, size = 13, maxLines = 1)
             }
         }
         if (saved) {
@@ -215,7 +215,7 @@ private fun ArticleDetail(article: Article) {
             SelectionContainer {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Heading(c.title, size = if (LocalWide.current) 28 else 24)
-                    Label(c.credit, color = Teal, weight = FontWeight.Medium)
+                    Label(c.credit, color = Accent, weight = FontWeight.Medium)
                     if (article.preview.isNotBlank()) Label(article.preview, size = 17)
                 }
             }

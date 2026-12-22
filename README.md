@@ -21,6 +21,12 @@ The MSI is unsigned. The pilot APK uses a test signing key and its own applicati
 
 For verification, compare each extracted file's SHA-256 digest with the value in the corresponding build job. On Windows use `Get-FileHash .\PressShelf-1.0.0.msi -Algorithm SHA256` in PowerShell.
 
+## Choose a theme
+
+Open **Theme** from the desktop sidebar or the bottom bar on a phone. Choose **Light**, **Dark** or **Follow system**. Turn on **Enable Monet** to pick a key color, palette style and color specification. The previews follow your choices. **Pure black background** applies in dark Monet mode. The default seed uses the Android system accent on Android 12 and later and PressShelf teal on other devices.
+
+**Page Scale** adjusts the entire interface from 80% to 110%. You can also change the small-screen navigation bar, counts, gestures and the number of lines shown for permitted article previews. These choices stay on this device. Your exported documents keep their original formatting.
+
 ## Find a reading
 
 1. Open **Sources**, switch on the publications you want and choose **Refresh sources**. All subscriptions start off. No articles are bundled.
@@ -64,3 +70,7 @@ For the broadest topic coverage in the [discovery sample](docs/VALIDATION.md#dis
 ## Classroom pilot
 
 After refreshing, scroll to the end of **Sources** and choose **Save pilot worksheet**. It writes an offline TXT checklist with current feed status, sample links and the first five results for each of 15 queries. Review articles on your intended network and devices before classroom use. See the [pilot guide](docs/PILOT.md), [verification record](docs/VALIDATION.md) and [development plan](docs/PLAN.md).
+
+## Theme source and license
+
+This build uses [Miuix](https://compose-miuix-ui.github.io/miuix/) and adapts the Miuix theme settings from [KernelSU Manager](https://github.com/tiann/KernelSU/tree/dc48a9d7b929957d5d0204390aaa1d4f6e37f8e6/manager/app/src/main/java/me/weishu/kernelsu/ui/screen/colorpalette). The combined version containing that code is distributed under [GNU GPL version 3](shared/src/commonMain/resources/licenses/KernelSU-GPL-3.0.txt). See the [source and modification notice](shared/src/commonMain/resources/licenses/KernelSU.txt).

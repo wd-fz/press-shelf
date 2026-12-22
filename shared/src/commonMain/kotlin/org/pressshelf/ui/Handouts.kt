@@ -22,7 +22,7 @@ internal fun Handouts() {
         list = {
             Column(Modifier.fillMaxSize()) {
                 PageHeader("Handouts") {
-                    if (!LocalWide.current) IconAction(Icon.Add, "New handout", background = Mint) { shelf.newHandout() }
+                    if (!LocalWide.current) IconAction(Icon.Add, "New handout", background = Highlight) { shelf.newHandout() }
                 }
                 if (shelf.drafts.isEmpty()) {
                     Empty(Icon.Handout, "No drafts yet", "Paste your own reading, import a TXT file or choose saved articles. You can work entirely offline.") {
@@ -35,12 +35,12 @@ internal fun Handouts() {
                         items(shelf.drafts, key = { it.id }) { draft ->
                             val selected = current?.id == draft.id
                             Row(
-                                Modifier.fillMaxWidth().background(if (selected) Mint else White)
+                                Modifier.fillMaxWidth().background(if (selected) Highlight else Panel)
                                     .clickable { if (!selected) shelf.openHandout(draft.id) }.padding(20.dp),
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Glyph(Icon.Handout, Teal, 23)
+                                Glyph(Icon.Handout, Accent, 23)
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Heading(draft.heading, size = 18)
                                     val count = draft.sourceCount
@@ -123,7 +123,7 @@ private fun Editor(value: Handout) {
             if (exists) Action("Delete draft", icon = Icon.Trash, kind = Kind.Danger) { deleting = true }
         }
         Rule()
-        Column(Modifier.fillMaxWidth().background(White).padding(horizontal = 20.dp, vertical = 12.dp)) {
+        Column(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 20.dp, vertical = 12.dp)) {
             if (!LocalShort.current) {
                 Helper(when {
                     shelf.dirty -> "Saving draft…"
@@ -148,7 +148,7 @@ private fun SourceInDraft(item: SavedArticle, index: Int, remove: () -> Unit, ed
         "Remove citation?", "This also removes the attached notes from this handout. The saved article will stay.",
         "Remove citation", { removing = false }, remove
     )
-    Column(Modifier.fillMaxWidth().background(Mint, Edge).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().background(Highlight, Edge).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Label("${index + 1}. ${item.citation.title}", weight = FontWeight.SemiBold)
         Helper(item.citation.credit)
         FlowRow {
@@ -177,7 +177,7 @@ private fun AddSaved(value: Handout, dismiss: () -> Unit) {
         available.forEach { item ->
             val active = item in selected
             Row(
-                Modifier.fillMaxWidth().background(if (active) Mint else Paper, Edge)
+                Modifier.fillMaxWidth().background(if (active) Highlight else Paper, Edge)
                     .clickable { selected = if (active) selected - item else selected + item }.padding(14.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -185,7 +185,7 @@ private fun AddSaved(value: Handout, dismiss: () -> Unit) {
                     Label(item.citation.title, weight = FontWeight.SemiBold)
                     Helper(item.citation.publisher)
                 }
-                Glyph(if (active) Icon.Check else Icon.Add, Teal)
+                Glyph(if (active) Icon.Check else Icon.Add, Accent)
             }
         }
     }

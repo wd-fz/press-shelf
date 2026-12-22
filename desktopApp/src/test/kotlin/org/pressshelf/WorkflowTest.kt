@@ -1,5 +1,6 @@
 package org.pressshelf
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +31,73 @@ class WorkflowTest {
             shelf.close()
         }
     }
+
+    @Test
+    fun miuixPaletteCanChangeOnDesktopAndReturnToTheLibrary() =
+        runDesktopComposeUiTest(width = 1230, height = 900) {
+            Table().use { table ->
+                val shelf = table.shelf
+                setContent { PressShelf(shelf, table.actions, desktop = true) }
+                waitUntil(timeoutMillis = 10_000) { shelf.ready }
+                onNodeWithText("Saved articles").performClick()
+                onNodeWithText("Theme").performClick()
+                onNodeWithText("Dark").performClick()
+                onNodeWithText("Enable Monet").performClick()
+                onNodeWithText("Key color").performClick()
+                onNodeWithText("Purple").performClick()
+                onNodeWithText("Pure black background").performScrollTo().performClick()
+                runOnIdle {
+                    assertTrue(shelf.theme.miuixMonet && shelf.theme.miuixPureBlack)
+                    assertEquals(5, shelf.theme.themeMode)
+                    assertEquals(0xFF9C27B0.toInt(), shelf.theme.keyColor)
+                }
+                onNodeWithContentDescription("Back").performClick()
+                onNodeWithText("Add citation").assertIsDisplayed()
+            }
+        }
+
+    @Test
+    fun phoneCanFollowSystemAndOpenScaleDialog() =
+        runDesktopComposeUiTest(width = 360, height = 640) {
+            Table().use { table ->
+                val shelf = table.shelf
+                setContent { PressShelf(shelf, table.actions, desktop = false) }
+                waitUntil(timeoutMillis = 10_000) { shelf.ready }
+                onNodeWithText("Theme").performClick()
+                onNodeWithText("Light").performClick()
+                runOnIdle { assertEquals(1, shelf.theme.themeMode) }
+                onNodeWithText("Follow system").performClick()
+                runOnIdle { assertEquals(0, shelf.theme.themeMode) }
+                onNodeWithText("Page Scale").performScrollTo().performClick()
+                onNode(hasSetTextAction()).performTextReplacement("93")
+                onNodeWithText("OK").performClick()
+                runOnIdle { assertEquals(0.93f, shelf.theme.pageScale) }
+                onNodeWithContentDescription("Back").performClick()
+                onNodeWithText("Choose sources").assertIsDisplayed()
+            }
+        }
+
+    @Test
+    fun phoneSupportsPagerAndEdgeBackWithFloatingNavigation() =
+        runDesktopComposeUiTest(width = 360, height = 720) {
+            Table().use { table ->
+                val shelf = table.shelf
+                setContent { PressShelf(shelf, table.actions, desktop = false) }
+                waitUntil(timeoutMillis = 10_000) { shelf.ready }
+                onRoot().performTouchInput { swipeLeft() }
+                waitUntil(timeoutMillis = 5_000) { shelf.page == Page.Saved }
+                onNodeWithText("Theme").performClick()
+                onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Bottom bar on small screens"))
+                onNodeWithText("Bottom bar on small screens").performClick()
+                onNodeWithText("iOS").performClick()
+                runOnIdle { assertTrue(shelf.theme.enableFloatingBottomBar) }
+                onRoot().performTouchInput { swipe(Offset(3f, 240f), Offset(225f, 240f)) }
+                waitUntil(timeoutMillis = 5_000) { shelf.page == Page.Saved }
+                onNodeWithText("Add citation").assertIsDisplayed()
+                onNodeWithContentDescription("Discover").performClick()
+                onNodeWithText("Choose sources").assertIsDisplayed()
+            }
+        }
 
     @Test
     fun phoneCanImportSaveReopenAndExportWithoutSelectingSources() =

@@ -3,6 +3,8 @@ package org.pressshelf
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import kotlinx.coroutines.test.runTest
+import org.pressshelf.ui.theme.SettingsUiState
+import org.pressshelf.ui.theme.keyColorOptions
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
@@ -58,6 +60,38 @@ class PersistenceTest {
             Library.open(path).use { db ->
                 assertEquals(publications.size, db.sources().size)
                 assertEquals(2, db.search(Search(sourceId = "old-custom")).size)
+            }
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun upgradeAndThemeRecoveryKeepOldDrafts() = runTest {
+        val folder = createTempDirectory().toFile()
+        val path = File(folder, "upgrade.db").path
+        val draft = sourcedHandout()
+        val selected = SettingsUiState(
+            themeMode = 5, colorStyle = "Cmf", keyColor = keyColorOptions.last(), miuixPureBlack = true,
+            pageScale = 0.93f, enableNavigationBadge = false, previewMaxLines = 2,
+            enableBlur = false, enableSwipeDismiss = false, enableFloatingBottomBar = true,
+            pagerInterceptionMode = 0, enablePredictiveBack = true,
+        )
+        try {
+            Library.open(path).use { it.saveDraft(draft) }
+            BundledSQLiteDriver().open(path).use { it.execSQL("DROP TABLE preferences") }
+            Library.open(path).use {
+                assertEquals(SettingsUiState(), it.loadTheme())
+                it.saveTheme(selected)
+            }
+            Library.open(path).use {
+                assertEquals(selected, it.loadTheme())
+                assertEquals(draft, it.draft(draft.id))
+            }
+            BundledSQLiteDriver().open(path).use { it.execSQL("UPDATE preferences SET data='{'") }
+            Library.open(path).use {
+                assertEquals(SettingsUiState(), it.loadTheme())
+                assertEquals(draft, it.draft(draft.id))
             }
         } finally {
             folder.deleteRecursively()

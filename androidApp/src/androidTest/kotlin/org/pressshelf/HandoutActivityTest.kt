@@ -24,6 +24,22 @@ class HandoutActivityTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun miuixThemeSurvivesRecreationAndReturnsToTheLibrary() {
+        val activity = compose.activity
+        val shelf = compose.runOnUiThread { ViewModelProvider(activity)[ShelfModel::class.java].shelf }
+        compose.waitUntil(timeoutMillis = 45_000) { shelf.ready }
+        compose.onNodeWithText("Theme").performClick()
+        compose.onNodeWithText("Dark").performClick()
+        if (!shelf.theme.miuixMonet) compose.onNodeWithText("Enable Monet").performClick()
+        compose.onNodeWithText("Key color").performScrollTo().assertIsDisplayed()
+        compose.activityRule.scenario.recreate()
+        compose.onNodeWithText("Pure black background").performScrollTo().assertIsDisplayed()
+        compose.runOnIdle { assertEquals(5, shelf.theme.themeMode) }
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Choose sources").assertIsDisplayed()
+    }
+
+    @Test
     fun createRecreateAndExportLocalReading() {
         val activity = compose.activity
         val model = compose.runOnUiThread { ViewModelProvider(activity)[ShelfModel::class.java] }

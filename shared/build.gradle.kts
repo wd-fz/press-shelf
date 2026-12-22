@@ -4,7 +4,6 @@ plugins {
     kotlin("multiplatform")
     kotlin("plugin.compose")
     kotlin("plugin.serialization")
-    id("org.jetbrains.compose")
     id("com.android.kotlin.multiplatform.library")
 }
 
@@ -12,9 +11,9 @@ kotlin {
     jvm {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
     }
-    androidLibrary {
+    android {
         namespace = "org.pressshelf.shared"
-        compileSdk = 36
+        compileSdk { version = release(37) { minorApiLevel = 2 } }
         minSdk = 26
         withDeviceTestBuilder { sourceSetTreeName = "test" }.configure {
             instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -22,13 +21,18 @@ kotlin {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
     }
     sourceSets {
+        androidMain.dependencies { implementation("androidx.core:core-ktx:1.18.0") }
         commonMain.dependencies {
-            implementation("org.jetbrains.compose.runtime:runtime:1.10.3")
-            implementation("org.jetbrains.compose.foundation:foundation:1.10.3")
-            implementation("org.jetbrains.compose.ui:ui:1.10.3")
-            implementation("top.yukonga.miuix.kmp:miuix:0.8.8")
-            implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.10.0")
-            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+            implementation("org.jetbrains.compose.runtime:runtime:1.13.0")
+            implementation("org.jetbrains.compose.foundation:foundation:1.13.0")
+            implementation("org.jetbrains.compose.ui:ui:1.13.0")
+            val miuix = "0.9.5-rc06"
+            for (module in listOf("ui", "preference", "icons-symbol", "blur", "glass")) {
+                implementation("top.yukonga.miuix.kmp:miuix-$module:$miuix")
+            }
+            implementation("com.materialkolor:material-color-utilities:6.1.0")
+            implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
             implementation("androidx.sqlite:sqlite-bundled:2.6.2")
             implementation("io.ktor:ktor-client-core:3.4.3")
         }
@@ -49,7 +53,7 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
-            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
             implementation("io.ktor:ktor-client-mock:3.4.3")
         }
     }
