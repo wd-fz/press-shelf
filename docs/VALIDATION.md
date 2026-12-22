@@ -1,5 +1,12 @@
 # Verification record
 
+## 2.0.2 background scheduling and connectivity
+
+- The [Android 16 regression run](https://github.com/wd-fz/press-shelf/actions/runs/51016279532) on unmodified v2.0.1 application code reproduced a SecurityException at the unmetered JobScheduler request. The signed v2.0.1 manifest lacked ACCESS_NETWORK_STATE. The new tests cover the settings switch, recreation, interval changes, cancellation, and a system that refuses job scheduling. The signed upgrade check also starts the app with background refresh already enabled.
+- With a simulated DNS table, the installed v2.0.1 library accepted 198.18.0.22 and 198.19.255.3 at search time but threw UnknownHostException in the reader. The corrected resolver accepts both for hostnames and continues to reject loopback, private destinations and numeric URLs in the synthetic range. This is a DNS simulation, not a test of a specific VPN product.
+- An Android 8 emulator configured for the development network searched for **Music** using the published v2.0.1 APK. The Global Voices result opened. Disconnecting the network left a Library of Congress article in the local results, but opening it showed the generic error. Restoring the connection and selecting **Retry full text** showed the original first paragraph. The app used normal HTTPS verification throughout.
+- The local JVM suite passed 48 tests. The desktop suite passed 13. A separate live reader audit verified 15 of 15 ranked hits through offline reopen, export and backup recovery.
+
 ## 2.0.1 on-demand reader
 
 On 2026-12-22 UTC, a fresh database indexed 523 links from the 12 default feeds before deduplication. The [live report](ARCHIVE-CHECK.md) lists every article selected by ranking. Readable is the extractor’s judgement. It cannot guarantee that every sentence is present or that the publisher permits redistribution.

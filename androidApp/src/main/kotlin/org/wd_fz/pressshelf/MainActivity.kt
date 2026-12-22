@@ -165,7 +165,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val prefs = shelf.prefs
             androidx.compose.runtime.LaunchedEffect(shelf.ready, prefs.background, prefs.online, prefs.interval) {
-                if (shelf.ready) scheduleRefresh(prefs)
+                if (shelf.ready) syncBackgroundRefresh(shelf)
             }
             val predictive = Build.VERSION.SDK_INT >= 34 && shelf.theme.enablePredictiveBack
             PressShelf(shelf, actions, desktop = false) { motion ->

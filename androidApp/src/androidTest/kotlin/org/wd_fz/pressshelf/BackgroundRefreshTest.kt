@@ -2,6 +2,9 @@ package org.wd_fz.pressshelf
 
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
@@ -14,6 +17,32 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class BackgroundRefreshTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun deniedScheduleTurnsTheOptionOffWithoutClosingTheApp() {
+        val activity = compose.activity
+        val denied = object : ContextWrapper(activity) {
+            override fun getSystemService(name: String): Any? {
+                if (name == Context.JOB_SCHEDULER_SERVICE) throw SecurityException("Job scheduling denied")
+                return super.getSystemService(name)
+            }
+        }
+        val shelf = compose.runOnUiThread { ViewModelProvider(activity)[ShelfModel::class.java].shelf }
+        compose.waitUntil(timeoutMillis = 45_000) { shelf.ready }
+        compose.runOnIdle {
+            val original = shelf.prefs
+            try {
+                shelf.configure(original.copy(online = true, interval = 6, background = true))
+                denied.syncBackgroundRefresh(shelf)
+                assertFalse(shelf.prefs.background)
+                assertTrue(shelf.notice?.failure == true)
+                assertTrue(shelf.notice?.text?.contains("manually") == true)
+            } finally {
+                shelf.configure(original)
+                shelf.dismiss()
+            }
+        }
+    }
 
     @Test
     fun unmeteredRefreshCanBeScheduledAndCancelled() {
@@ -38,7 +67,7 @@ class BackgroundRefreshTest {
 
             compose.runOnIdle { shelf.configure(prefs.copy(background = false)) }
             compose.onNodeWithContentDescription("Settings").performClick()
-            compose.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Theme")))
+            compose.onNode(hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
                 .performScrollToNode(hasText("Background refresh"))
             compose.onNodeWithText("Background refresh").performScrollTo().performClick()
             compose.waitUntil(timeoutMillis = 10_000) { shelf.prefs.background && manager.getPendingJob(71) != null }

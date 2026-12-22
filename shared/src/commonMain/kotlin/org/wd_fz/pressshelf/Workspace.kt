@@ -370,7 +370,7 @@ class Workspace(
                             bodyStatus = if (content.complete) "" else "Only part of the article may be visible."
                         } catch (e: Exception) {
                             ensureActive()
-                            bodyStatus = (e as? UserError)?.message ?: "Could not load the article. Check your connection."
+                            bodyStatus = articleLoadError(e)
                         } finally {
                             if (isActive) retrieving = false
                         }

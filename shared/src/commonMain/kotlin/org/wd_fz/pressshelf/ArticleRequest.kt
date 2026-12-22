@@ -10,6 +10,7 @@ import kotlinx.coroutines.*
 import kotlinx.io.readByteArray
 
 internal expect fun articleClient(): HttpClient
+internal expect fun articleLoadError(failure: Throwable): String
 internal expect fun publicArticleUrl(url: String, base: String? = null): String?
 internal expect fun extractArticle(bytes: ByteArray, item: Article, url: String, charset: String?, plain: Boolean): ArticleContent
 
@@ -47,6 +48,7 @@ internal suspend fun retrieveArticle(client: HttpClient, item: Article): Article
                             extractArticle(bytes, item, url, type?.parameter("charset"), type?.match(ContentType.Text.Plain) == true)
                         }
                         401, 402, 403 -> throw UserError("Access restricted (HTTP $status). Open the original to continue.")
+                        407 -> throw UserError("The network proxy requires sign-in. Check the device proxy settings.")
                         429 -> throw UserError("The publisher is limiting requests. Try again later.")
                         else -> throw UserError("Article unavailable (HTTP $status).")
                     }
