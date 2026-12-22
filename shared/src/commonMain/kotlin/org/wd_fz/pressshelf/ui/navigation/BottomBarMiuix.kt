@@ -83,7 +83,7 @@ internal fun BottomBarMiuix(
             backdrop = backdrop.takeIf { blur },
             defaultWindowInsetsPadding = false,
             modifier = guardedModifier.padding(horizontal = 24.dp)
-                .padding(bottom = (24.dp - inset).coerceAtLeast(0.dp)).widthIn(max = 400.dp),
+                .padding(bottom = (24.dp - inset).coerceAtLeast(8.dp)).widthIn(max = 400.dp),
         )
     } else {
         FloatingBottomBar(

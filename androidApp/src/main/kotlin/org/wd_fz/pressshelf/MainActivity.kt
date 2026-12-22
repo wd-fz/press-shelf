@@ -115,6 +115,8 @@ class MainActivity : ComponentActivity() {
         // The root Miuix panel draws behind the buttons. On API 26–28 a default
         // navigation scrim would keep its launch color after a manual theme change.
         enableEdgeToEdge(navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT))
+        // The theme already sets the button contrast. Avoid a system scrim over the page.
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         val shelf = model.shelf
         val actions = DeviceActions(
             openOriginal = { url ->

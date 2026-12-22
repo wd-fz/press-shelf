@@ -1,10 +1,14 @@
 package org.wd_fz.pressshelf
 
 import android.net.Uri
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -42,6 +46,23 @@ class HandoutActivityTest {
         compose.runOnIdle { assertEquals(Page.Settings, shelf.page) }
         compose.onNodeWithContentDescription("Discover").performClick()
         compose.onNodeWithText("Choose sources").assertIsDisplayed()
+    }
+
+    @Test
+    fun darkWelcomeExtendsBehindTheNavigationBar() {
+        val activity = compose.activity
+        val shelf = compose.runOnUiThread { ViewModelProvider(activity)[ShelfModel::class.java].shelf }
+        compose.waitUntil(timeoutMillis = 45_000) { shelf.ready }
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Theme").performClick()
+        compose.onNodeWithText("Dark").performClick()
+        if (shelf.theme.miuixMonet) compose.onNodeWithText("Enable Monet").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithContentDescription("Discover").performClick()
+        compose.onNodeWithText("Choose sources").assertIsDisplayed()
+        val screen = compose.onRoot().captureToImage().toPixelMap()
+        // Sample outside the gesture handle and three-button navigation icons.
+        assertEquals(Color.Black, screen[screen.width / 12, screen.height - 3])
     }
 
     @Test

@@ -62,7 +62,14 @@ fun PressShelf(shelf: Workspace, actions: DeviceActions, desktop: Boolean, pageM
 
 @Composable
 private fun ShelfContent(shelf: Workspace, actions: DeviceActions, desktop: Boolean, pageModifier: Modifier) {
-    BoxWithConstraints(Modifier.fillMaxSize().background(Panel).safeDrawingPadding().imePadding()) {
+    // The safe-area margins remain visible through Android's transparent system bars.
+    // Match the page beneath them, including the Miuix scaffolds' surface color.
+    val edgeColor = when (shelf.page) {
+        Page.Discover -> if (shelf.ready && shelf.emptyLibrary) Paper else Panel
+        Page.Settings, Page.Theme -> Paper
+        else -> Panel
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().background(edgeColor).safeDrawingPadding().imePadding()) {
         val wide = desktop && maxWidth >= 850.dp
         CompositionLocalProvider(
             LocalShelf provides shelf,
