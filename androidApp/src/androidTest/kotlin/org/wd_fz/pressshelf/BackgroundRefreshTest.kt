@@ -4,7 +4,6 @@ import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.Context
 import android.content.ContextWrapper
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
@@ -67,7 +66,8 @@ class BackgroundRefreshTest {
 
             compose.runOnIdle { shelf.configure(prefs.copy(background = false)) }
             compose.onNodeWithContentDescription("Settings").performClick()
-            compose.onNode(hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            // The pager can keep Discover's list composed just off screen.
+            compose.onNodeWithTag("settings-list")
                 .performScrollToNode(hasText("Background refresh"))
             compose.onNodeWithText("Background refresh").performScrollTo().performClick()
             compose.waitUntil(timeoutMillis = 10_000) { shelf.prefs.background && manager.getPendingJob(71) != null }

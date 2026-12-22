@@ -13,6 +13,7 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import org.wd_fz.pressshelf.Page
 import org.wd_fz.pressshelf.ui.theme.overScrollTopAppBar
@@ -62,7 +63,7 @@ internal fun Settings() {
     ) { innerPadding ->
         Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
             LazyColumn(
-                modifier = Modifier.focusRestorer().fillMaxSize().scrollEndHaptic()
+                modifier = Modifier.testTag("settings-list").focusRestorer().fillMaxSize().scrollEndHaptic()
                     .overScrollTopAppBar(scrollBehavior)
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
                     .padding(horizontal = 12.dp),
