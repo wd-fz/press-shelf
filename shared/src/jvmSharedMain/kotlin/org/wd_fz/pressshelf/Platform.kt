@@ -4,7 +4,10 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
+import java.io.IOException
 import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.UnknownHostException
@@ -36,19 +39,29 @@ private fun httpClient(articles: Boolean = false) = HttpClient(OkHttp) {
     }
 }
 
-// Return fixed English messages instead of leaking URLs, local paths or
-// platform-specific exception text into app notices or the pilot report.
-internal actual fun networkError(failure: Throwable): String {
+// Do not expose request URLs, tokens or untrusted exception messages in the UI.
+private fun connectionError(failure: Throwable): String? {
     for (cause in generateSequence(failure) { it.cause }.take(8)) {
         when (cause) {
+            is UserError -> return cause.message
+            is BlockedArticleAddress -> return "The publisher resolved to a private network address. Check your DNS or VPN settings."
             is SSLException -> return "Could not verify the secure connection. Check the device clock and network certificates."
-            is UnknownHostException -> return "Could not find the server. Check the network and feed address."
-            is SocketTimeoutException, is HttpRequestTimeoutException -> return "The source timed out. Try again later."
-            is ConnectException -> return "Could not connect to the server. Check your network or proxy."
+            is UnknownHostException -> return "Could not find the server. Check your DNS or network settings."
+            is SocketTimeoutException, is HttpRequestTimeoutException -> return "The connection timed out. Try again later."
+            is ConnectException, is NoRouteToHostException -> return "Could not connect to the server. Check your network or proxy."
+            is SocketException -> return "The connection was interrupted. Check your network and retry."
         }
     }
-    return "Could not refresh. Check the connection and feed address."
+    return null
 }
+
+internal actual fun networkError(failure: Throwable): String =
+    connectionError(failure) ?: "Could not refresh. Check the connection and feed address."
+
+internal actual fun articleLoadError(failure: Throwable): String =
+    connectionError(failure) ?: if (failure is IOException)
+        "The download ended before the article was ready. Retry or open the original."
+    else "The reader could not process this page. Retry or open the original."
 
 internal actual fun webLink(url: String, base: String?): String? {
     val text = url.trim()

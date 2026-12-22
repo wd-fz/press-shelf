@@ -16,15 +16,39 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.spec.GCMParameterSpec
 
-internal fun Context.scheduleRefresh(prefs: Preferences) {
-    val scheduler = getSystemService(JobScheduler::class.java) ?: return
-    if (prefs.background && prefs.online && prefs.interval > 0) {
-        val interval = prefs.interval * 3600_000L
-        if (scheduler.getPendingJob(71)?.intervalMillis != interval)
-            scheduler.schedule(JobInfo.Builder(71, ComponentName(this, IndexJob::class.java))
+private const val REFRESH_JOB_ID = 71
+private val Preferences.shouldSchedule get() = background && online && interval > 0
+
+internal fun Context.scheduleRefresh(prefs: Preferences): Boolean {
+    // Some systems refuse a job via RESULT_FAILURE, others throw inside the
+    // binder call. Either can also happen when reopening a saved configuration.
+    return try {
+        val scheduler = getSystemService(JobScheduler::class.java) ?: return !prefs.shouldSchedule
+        val pending = scheduler.getPendingJob(REFRESH_JOB_ID)
+        if (prefs.shouldSchedule) {
+            val interval = prefs.interval * 3600_000L
+            if (pending?.intervalMillis == interval) return true
+            val job = JobInfo.Builder(REFRESH_JOB_ID, ComponentName(this, IndexJob::class.java))
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED)
-                .setRequiresBatteryNotLow(true).setPeriodic(interval).build())
-    } else scheduler.cancel(71)
+                .setRequiresBatteryNotLow(true)
+                .setPeriodic(interval)
+                .build()
+            scheduler.schedule(job) == JobScheduler.RESULT_SUCCESS
+        } else {
+            if (pending != null) scheduler.cancel(REFRESH_JOB_ID)
+            true
+        }
+    } catch (_: RuntimeException) {
+        false
+    }
+}
+
+internal fun Context.syncBackgroundRefresh(shelf: Workspace) {
+    val prefs = shelf.prefs
+    if (!scheduleRefresh(prefs) && prefs.shouldSchedule) {
+        shelf.configure(prefs.copy(background = false))
+        shelf.notify("Android could not schedule background refresh. You can still refresh manually.", true)
+    }
 }
 
 class IndexJob : JobService() {
@@ -34,7 +58,7 @@ class IndexJob : JobService() {
             try {
                 Library.open(File(noBackupFilesDir, "library.db").absolutePath).use { db ->
                     val prefs = db.preferences()
-                    if (prefs.online && prefs.background && prefs.interval > 0) {
+                    if (prefs.shouldSchedule) {
                         Refresh().use { it.run(db, nowMillis() - prefs.interval * 3600_000L) }
                         db.expire(prefs.retention)
                     }

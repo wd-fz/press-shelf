@@ -25,6 +25,8 @@ Selecting a result from an archive, a preset or custom feed, a bookmark or Brave
 
 [ArticleBody.kt](../shared/src/jvmSharedMain/kotlin/org/wd_fz/pressshelf/ArticleBody.kt) removes common navigation, ads, embeds and controls. It scores containers using markup, prose length, punctuation, link density and distance from the paragraphs. The reader retains ordered headings, paragraphs, lists, inline formatting and web links. [Reader.kt](../shared/src/jvmSharedMain/kotlin/org/wd_fz/pressshelf/Reader.kt) combines the search citation with page metadata and can use a public structured article body if the visible page lacks prose. The app does not compare article text to a stored digest.
 
+Some VPNs return synthetic DNS answers in the 198.18.0.0/15 range. From 2.0.2 the reader can route a public publisher hostname through that range, retaining the original HTTPS hostname for certificate verification. A URL or redirect that explicitly names a numeric address in that range remains blocked. Private, loopback and link-local DNS answers are filtered. The app does not query a separate DNS provider.
+
 Short text, synopsis pages, pagination, a matching feed preview and other truncation signals can trigger **Partial preview**. A restricted response, an access challenge, an unsupported format or a page without readable text offers the publisher link. Automatic extraction can miss text, include unrelated copy or misclassify a short post. Check the original before relying on completeness.
 
 | Action | What happens |

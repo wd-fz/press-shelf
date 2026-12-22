@@ -16,6 +16,11 @@ with sqlite3.connect(path) as db:
         db.execute("insert into saved values(?,?,?)", (citation["url"], json.dumps(saved), 123))
         db.execute("insert into drafts values(?,?,?,?,?)",
                    (draft["id"], draft["title"], 456, 1, json.dumps(draft)))
+    elif mode == "enable-refresh":
+        assert version == 2
+        # A previous installation could have saved this option before crashing.
+        prefs = {"online": True, "background": True, "interval": 6}
+        db.execute("insert or replace into preferences(name,data) values('reading',?)", (json.dumps(prefs),))
     elif mode == "verify":
         assert version == 2
         assert db.execute("select count(*) from sources where enabled=1").fetchone()[0] == 0

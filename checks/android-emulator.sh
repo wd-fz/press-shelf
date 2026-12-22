@@ -125,7 +125,24 @@ if [[ $# == 1 ]]; then
     adb -e shell "ls $db.v1-*.bak"
     adb -e pull "$db" "$RUNNER_TEMP/upgraded.db"
     python3 "$(dirname "$0")/upgrade.py" verify "$RUNNER_TEMP/upgraded.db"
-    exit 0
+
+    # Exercise a cold start with the switch already enabled on a signed APK.
+    python3 "$(dirname "$0")/upgrade.py" enable-refresh "$RUNNER_TEMP/upgraded.db"
+    adb -e push "$RUNNER_TEMP/upgraded.db" /data/local/tmp/sample.db
+    adb -e shell "cat /data/local/tmp/sample.db > '$db'"
+    adb -e shell am start -W -n "$component"
+    for attempt in {1..30}; do
+        if adb -e shell cmd jobscheduler get-job-state "$package" 71 >"$RUNNER_TEMP/refresh-job" 2>&1 &&
+            grep -Eq 'waiting|ready|pending|active' "$RUNNER_TEMP/refresh-job" &&
+            adb -e shell pidof "$package" >/dev/null; then
+            echo "Signed APK restored the background refresh schedule on cold start."
+            exit 0
+        fi
+        sleep 1
+    done
+    cat "$RUNNER_TEMP/refresh-job"
+    adb -e logcat -d -b crash
+    exit 1
 fi
 ./gradlew :shared:connectedAndroidDeviceTest :androidApp:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.auditReaders=true --continue --stacktrace
 adb -e logcat -d -s ReaderAudit:I
