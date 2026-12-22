@@ -14,7 +14,7 @@ fun main(args: Array<String>) = runBlocking {
     val report = File(args.first())
     report.parentFile.mkdirs()
     val lines = mutableListOf("# PressShelf preflight", "", "UTC ${Instant.now()}", "")
-    Library.open(":memory:").use { db ->
+    Library.open(":memory:", defaults = false).use { db ->
         val feeds = when {
             "--all" in args -> publications
             "--extended" in args -> primaryPublications + supplementalPublications

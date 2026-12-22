@@ -7,7 +7,7 @@ package org.wd_fz.pressshelf
 suspend fun verifyInstallation(): Map<String, ByteArray> {
     Library.open(":memory:").use { db ->
         db.addSource("School Gazette (sample)", "https://example.org/feed")
-        val source = db.sources().single { it.enabled }
+        val source = db.sources().single { it.custom }
         val xml = """<rss version="2.0"><channel><item>
             <guid>probe</guid><title>Inside the museum &amp; its garden</title>
             <author>Jane Doe</author><pubDate>Sat, 14 Mar 2026 10:30:00 GMT</pubDate>
@@ -18,30 +18,23 @@ suspend fun verifyInstallation(): Map<String, ByteArray> {
         repeat(2) { db.accept(source, Download(source.publication.url, feed)) }
         val match = db.search(Search("Cultural Heritage")).single()
         check(match.citation.title == "Inside the museum & its garden" && match.preview.isEmpty())
-        db.save(SavedArticle(match.citation, sampleNotes()))
-        val sourced = Handout(title = "Cultural heritage & public spaces", sources = db.saved())
-        db.saveDraft(sourced)
-        check(db.draft(sourced.id) == sourced)
-        val offline = offlineHandout()
+        db.save(SavedArticle(match.citation))
+        val sourced = sampleDocument()
+        db.saveDocument(sourced)
+        check(db.documents().single() == sourced)
+        val offline = Document(ArticleContent(Revision("The school garden", listOf(
+            Block("Our garden is small, but it changes every week."),
+            Block("In spring we count the first leaves. 小小的花园，大大的发现。🌱"),
+        ))))
         return mapOf("sourced.docx" to exportDocx(sourced), "offline.docx" to exportDocx(offline)).also {
             check(it.values.all { bytes -> bytes.size > 1000 })
         }
     }
 }
 
-internal fun sampleNotes() = Notes(
-    introduction = "What makes an ordinary place part of our shared history?",
-    vocabulary = "heritage — 遗产\ngallery — a room for displaying art",
-    questions = "1. What would you preserve in your town?\n2. How could visitors help?",
-)
-
-internal fun offlineHandout() = Handout(
-    title = "The school garden",
-    reading = "Our garden is small, but it changes every week.\r\n\r\n" +
-        "In spring we count the first leaves. 小小的花园，大大的发现。🌱",
-    notes = Notes(
-        "Read the two paragraphs and underline the time expressions.",
-        "spring — 春天\nleaf (plural leaves) — 叶子",
-        "Which detail helps you picture the garden?",
-    ),
-)
+internal fun sampleDocument() = Document(ArticleContent(Revision("Cultural heritage & public spaces", listOf(
+    Block("Inside the museum", Style.Heading),
+    Block("Galleries & gardens", Style.Bullet, listOf(Mark(0, 9, bold = true), Mark(4, 16, italic = true))),
+    Block("Jane Doe · School Gazette · 2026-03-14", Style.Number),
+    Block("Read the source", marks = listOf(Mark(0, 15, underline = true, url = "https://example.org/visit?a=1&b=2"))),
+))))

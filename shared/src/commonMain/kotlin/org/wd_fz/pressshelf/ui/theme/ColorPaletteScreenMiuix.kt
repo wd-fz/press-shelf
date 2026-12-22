@@ -267,7 +267,7 @@ internal fun ColorPaletteScreenMiuix(
                             )
                             SwitchPreference(
                                 title = "Navigation badge",
-                                summary = "Show saved article and handout counts on the navigation bar.",
+                                summary = "Show offline article counts on the navigation bar.",
                                 checked = uiState.enableNavigationBadge,
                                 onCheckedChange = actions.onSetEnableNavigationBadge,
                             )

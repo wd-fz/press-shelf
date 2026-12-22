@@ -11,6 +11,7 @@ private val types = """$XML<Types xmlns="$PACKAGE/content-types">
     <Default Extension="xml" ContentType="application/xml"/>
     <Override PartName="/word/document.xml" ContentType="$CONTENT.document.main+xml"/>
     <Override PartName="/word/styles.xml" ContentType="$CONTENT.styles+xml"/>
+    <Override PartName="/word/numbering.xml" ContentType="$CONTENT.numbering+xml"/>
 </Types>"""
 
 private val rootRels = """$XML<Relationships xmlns="$PACKAGE/relationships">
@@ -79,38 +80,72 @@ private fun StringBuilder.paragraph(value: String, style: String = "Normal", lin
     append("</w:p>")
 }
 
-private fun StringBuilder.section(heading: String, content: String) {
-    if (content.isBlank()) return
-    paragraph(heading, "Section")
-    content.lineSequence().forEach { paragraph(it) }
+private val numbering = buildString {
+    append("""$XML<w:numbering xmlns:w="$WORD">""")
+    listOf("bullet" to "•", "decimal" to "%1.").forEachIndexed { i, (kind, symbol) ->
+        append("""<w:abstractNum w:abstractNumId="$i"><w:lvl w:ilvl="0"><w:start w:val="1"/>
+            <w:numFmt w:val="$kind"/><w:lvlText w:val="$symbol"/><w:lvlJc w:val="left"/>
+            <w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum>""")
+    }
+    for (i in 0..1) append("""<w:num w:numId="${i+1}"><w:abstractNumId w:val="$i"/></w:num>""")
+    append("</w:numbering>")
 }
 
-private fun StringBuilder.teachingNotes(notes: Notes, reading: String = "") {
-    section("Introduction", notes.introduction)
-    section("Reading", reading)
-    section("Vocabulary", notes.vocabulary)
-    section("Discussion questions", notes.questions)
-}
-
-internal fun Handout.parts(): Map<String, String> {
+internal fun Document.parts(): Map<String, String> {
+    validate()
+    if (revision.blocks.none { it.text.isNotBlank() }) throw UserError("Add article text before exporting.")
     val links = StringBuilder("""$XML<Relationships xmlns="$PACKAGE/relationships">""")
     links.append("""<Relationship Id="styles" Type="$REL/styles" Target="styles.xml"/>""")
+    links.append("""<Relationship Id="numbering" Type="$REL/numbering" Target="numbering.xml"/>""")
+    var serial = 0
+    fun link(raw: String): String {
+        val url = webLink(raw) ?: throw UserError("Invalid link.")
+        val id = "link${serial++}"
+        links.append("""<Relationship Id="$id" Type="$REL/hyperlink" Target="${escape(url)}" TargetMode="External"/>""")
+        return id
+    }
     val document = buildString {
-        append("""$XML<w:document xmlns:w="$WORD" xmlns:r="$REL"><w:body>""")
-        paragraph(heading, "Title")
-        paragraph("Name ________________________      Class __________      Date ______________", "Credit")
-        teachingNotes(notes, reading)
-        if (sources.isNotEmpty()) paragraph("Sources", "Section")
-        sources.forEachIndexed { i, item ->
-            val c = item.citation
-            val url = webLink(c.url) ?: throw UserError("A citation has an invalid source link.")
-            val id = "link$i"
-            links.append("""<Relationship Id="$id" Type="$REL/hyperlink" Target="${escape(url)}" TargetMode="External"/>""")
-            paragraph("${i + 1}. ${c.title}", "Source")
+        append("""<w:document xmlns:w="$WORD" xmlns:r="$REL"><w:body>""")
+        paragraph(revision.label, "Title")
+        content.citation?.let { c ->
+            if (changed) paragraph("Adapted from ${c.title}", "Credit")
             paragraph(c.credit, "Credit")
-            paragraph(url, "Credit", id)
+            paragraph(c.url, "Credit", link(c.url))
             if (c.rights.isNotBlank()) paragraph(c.rights, "Credit")
-            teachingNotes(item.notes)
+        }
+        for (b in revision.blocks) {
+            append("<w:p><w:pPr>")
+            when (b.style) {
+                Style.Heading -> append("""<w:pStyle w:val="Section"/>""")
+                Style.Subheading -> append("""<w:pStyle w:val="Source"/><w:outlineLvl w:val="1"/>""")
+                Style.Number, Style.Bullet -> {
+                    val num = if (b.style == Style.Number) 2 else 1
+                    append("""<w:numPr><w:ilvl w:val="0"/><w:numId w:val="$num"/></w:numPr>""")
+                }
+                else -> Unit
+            }
+            append("</w:pPr>")
+            val ends = (listOf(0, b.text.length) + b.marks.flatMap { listOf(it.start, it.end) }).distinct().sorted()
+            for ((a, z) in ends.zipWithNext()) {
+                val marks = b.marks.filter { it.start <= a && it.end >= z }
+                val url = marks.firstNotNullOfOrNull { it.url }
+                if (url != null) append("""<w:hyperlink r:id="${link(url)}">""")
+                append("<w:r><w:rPr>")
+                if (url != null) append("""<w:rStyle w:val="Hyperlink"/>""")
+                if (marks.any { it.bold }) append("<w:b/>")
+                if (marks.any { it.italic }) append("<w:i/>")
+                if (marks.any { it.underline }) append("""<w:u w:val="single"/>""")
+                append("""</w:rPr><w:t xml:space="preserve">""")
+                append(escape(b.text.substring(a, z)).replace("\t", """</w:t><w:tab/><w:t xml:space="preserve">""")
+                    .replace("\n", """</w:t><w:br/><w:t xml:space="preserve">"""))
+                append("</w:t></w:r>")
+                if (url != null) append("</w:hyperlink>")
+            }
+            append("</w:p>")
+        }
+        if (notes.isNotBlank()) {
+            paragraph("Personal notes", "Section")
+            notes.lines().forEach { paragraph(it) }
         }
         append("""<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>
             <w:pgMar w:top="1080" w:right="1260" w:bottom="1080" w:left="1260"
@@ -121,16 +156,17 @@ internal fun Handout.parts(): Map<String, String> {
     return linkedMapOf(
         "[Content_Types].xml" to types,
         "_rels/.rels" to rootRels,
-        "word/document.xml" to document,
+        "word/document.xml" to XML + document,
         "word/styles.xml" to styles,
+        "word/numbering.xml" to numbering,
         "word/_rels/document.xml.rels" to links.toString(),
     )
 }
 
-fun Handout.fileName(): String {
-    val stem = heading.replace(Regex("""[\\/:*?"<>|\p{Cc}]"""), " ").trim()
+fun Document.fileName(): String {
+    val stem = revision.label.replace(Regex("""[\\/:*?"<>|\p{Cc}]"""), " ").trim()
         .replace(Regex("""(?i)\.docx$"""), "").take(80)
         .trimEnd { it == '.' || it == ' ' || it.isHighSurrogate() }
     val reserved = Regex("""(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?""")
-    return (if (stem.isBlank() || reserved.matches(stem)) "Reading handout" else stem) + ".docx"
+    return (if (stem.isBlank() || reserved.matches(stem)) "Article" else stem) + ".docx"
 }

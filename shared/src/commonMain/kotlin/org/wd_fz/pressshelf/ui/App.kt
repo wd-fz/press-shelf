@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -48,21 +49,28 @@ internal val LocalBarPadding = staticCompositionLocalOf { 0.dp }
 internal val LocalActions = staticCompositionLocalOf<DeviceActions> { error("No file or link handler") }
 
 @Composable
-fun PressShelf(shelf: Workspace, actions: DeviceActions, desktop: Boolean, pageModifier: Modifier = Modifier) {
+fun PressShelf(shelf: Workspace, actions: DeviceActions, desktop: Boolean, systemBack: @Composable (BackMotion) -> Unit = {}) {
     val systemDensity = LocalDensity.current
     val density = remember(systemDensity, shelf.theme.pageScale) {
         Density(systemDensity.density * shelf.theme.pageScale, systemDensity.fontScale)
     }
     CompositionLocalProvider(LocalDensity provides density) {
         MiuixKernelSUTheme(shelf.theme.appSettings()) {
-            ShelfContent(shelf, actions, desktop, pageModifier)
+            ShelfContent(shelf, actions, desktop, systemBack)
         }
     }
 }
 
 @Composable
-private fun ShelfContent(shelf: Workspace, actions: DeviceActions, desktop: Boolean, pageModifier: Modifier) {
-    BoxWithConstraints(Modifier.fillMaxSize().background(Panel).safeDrawingPadding().imePadding()) {
+private fun ShelfContent(shelf: Workspace, actions: DeviceActions, desktop: Boolean, systemBack: @Composable (BackMotion) -> Unit) {
+    // The safe-area margins remain visible through Android's transparent system bars.
+    // Match the page beneath them, including the Miuix scaffolds' surface color.
+    val edgeColor = when (shelf.page) {
+        Page.Discover, Page.Saved -> Paper
+        Page.Settings, Page.Theme -> Paper
+        else -> Panel
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().background(edgeColor).safeDrawingPadding().imePadding()) {
         val wide = desktop && maxWidth >= 850.dp
         CompositionLocalProvider(
             LocalShelf provides shelf,
@@ -72,7 +80,7 @@ private fun ShelfContent(shelf: Workspace, actions: DeviceActions, desktop: Bool
             LocalLayoutDirection provides LayoutDirection.Ltr,
         ) {
             when {
-                shelf.ready -> Navigation(pageModifier)
+                shelf.ready -> Navigation(systemBack)
                 shelf.openError != null -> Empty(Icon.Sources, "Library unavailable", shelf.openError.orEmpty()) {
                     Action("Try again", onClick = shelf::open)
                 }
@@ -84,10 +92,10 @@ private fun ShelfContent(shelf: Workspace, actions: DeviceActions, desktop: Bool
     }
 }
 
-private val sidebarPages = listOf(Page.Discover, Page.Saved, Page.Handouts, Page.Sources, Page.Settings)
+private val sidebarPages = listOf(Page.Discover, Page.Saved, Page.Sources, Page.Settings)
 
 @Composable
-private fun Navigation(pageModifier: Modifier) {
+private fun Navigation(systemBack: @Composable (BackMotion) -> Unit) {
     val shelf = LocalShelf.current
     val wide = LocalWide.current
     Column(Modifier.fillMaxSize()) {
@@ -97,10 +105,27 @@ private fun Navigation(pageModifier: Modifier) {
                 Sidebar()
                 Box(Modifier.fillMaxHeight().width(1.dp).background(Line))
             }
-            val pane = Modifier.weight(1f).fillMaxHeight().then(pageModifier)
-                .then(if (shelf.canGoBack && shelf.theme.enableSwipeDismiss) Modifier.edgeBack(shelf) else Modifier)
-            Box(pane) {
-                if (wide || shelf.canGoBack) PageContent(shelf.page) else ShelfPager(shelf)
+            val motion = key(shelf.page, shelf.showingDetail, shelf.editing, wide) {
+                val scope = rememberCoroutineScope()
+                remember(shelf) { BackMotion(shelf, scope, wide) }
+            }
+            systemBack(motion)
+            val pane = Modifier.weight(1f).fillMaxHeight().clipToBounds()
+                .then(if (shelf.canGoBack && shelf.theme.enableSwipeDismiss) Modifier.edgeBack(motion) else Modifier)
+            CompositionLocalProvider(LocalBackMotion provides motion) {
+                Box(pane) {
+                    if (shelf.editing && wide) Editor()
+                    else if (wide) PageContent(shelf.page)
+                    else if (!shelf.canGoBack) ShelfPager(shelf, shelf.page)
+                    else if (shelf.page == Page.Sources) {
+                        // Reuse the existing filter, query and scroll position for the preview.
+                        Sources()
+                    } else {
+                        BackLayers(preview = {
+                            if (shelf.returnReader) Reader() else ShelfPager(shelf, shelf.backTarget)
+                        }) { if (shelf.editing) Editor() else PageContent(shelf.page) }
+                    }
+                }
             }
         }
         val notice = shelf.notice
@@ -111,7 +136,7 @@ private fun Navigation(pageModifier: Modifier) {
             }
             val foreground = if (notice.failure) MiuixTheme.colorScheme.onError else Panel
             // Reserve space outside the editor. A temporary message must not
-            // intercept the next tap on Start handout or Export to DOCX.
+            // intercept the next tap on Export DOCX.
             Row(
                 Modifier.fillMaxWidth().background(if (notice.failure) DangerText else Ink)
                     .semantics { liveRegion = LiveRegionMode.Polite }.padding(start = 16.dp, end = 6.dp),
@@ -137,7 +162,7 @@ private fun Sidebar() {
             Heading("PressShelf", size = 22)
         }
         Gap(32)
-        Action("New handout", Modifier.fillMaxWidth(), Icon.Add) { shelf.newHandout() }
+        Action("New article", Modifier.fillMaxWidth(), Icon.Add) { shelf.newArticle() }
         Gap(25)
         sidebarPages.forEach { page ->
             val active = page == shelf.page || (page == Page.Settings && shelf.page == Page.Theme)
@@ -176,7 +201,6 @@ private fun PageContent(page: Page) {
     when (page) {
         Page.Discover -> Discover()
         Page.Saved -> Saved()
-        Page.Handouts -> Handouts()
         Page.Sources -> Sources()
         Page.Settings -> Settings()
         Page.Theme -> ColorPaletteScreen()
@@ -186,8 +210,8 @@ private fun PageContent(page: Page) {
 private val libraryPages = BottomBarDestination.entries.map { it.page }
 
 @Composable
-private fun ShelfPager(shelf: Workspace) {
-    val pager = rememberPagerState(initialPage = libraryPages.indexOf(shelf.page)) { libraryPages.size }
+internal fun ShelfPager(shelf: Workspace, page: Page) {
+    val pager = rememberPagerState(initialPage = libraryPages.indexOf(page)) { libraryPages.size }
     val mainState = rememberMainPagerState(pager)
     val fling = PagerDefaults.flingBehavior(pager, snapAnimationSpec = PagerNavigationSpringSpec)
     val mode = shelf.theme.pagerInterceptionMode
@@ -196,8 +220,8 @@ private fun ShelfPager(shelf: Workspace) {
     val blur = !typing && shelf.theme.enableBlur && isRuntimeShaderSupported()
 
     LaunchedEffect(pager.currentPage) { mainState.syncPage() }
-    LaunchedEffect(shelf.page) {
-        val target = libraryPages.indexOf(shelf.page)
+    if (!LocalBackPreview.current) LaunchedEffect(page) {
+        val target = libraryPages.indexOf(page)
         if (pager.settledPage != target) pager.scrollToPage(target)
         snapshotFlow { pager.settledPage }.collect { index ->
             val selected = libraryPages[index]
@@ -231,7 +255,22 @@ private fun ShelfPager(shelf: Workspace) {
     }
 }
 
-private fun Modifier.edgeBack(shelf: Workspace) = pointerInput(shelf, shelf.page) {
+@Composable
+internal fun BackLayers(preview: @Composable () -> Unit, content: @Composable () -> Unit) {
+    val motion = LocalBackMotion.current
+    if (motion.visible) {
+        Box(Modifier.fillMaxSize().then(motion.background()).clearAndSetSemantics {}) {
+            CompositionLocalProvider(LocalBackPreview provides true) { preview() }
+        }
+    }
+    Box(Modifier.fillMaxSize().then(motion.foreground()).background(Panel)) { content() }
+    // Block new taps on both pages while settling without stealing the current pointer stream.
+    if (motion.visible) Box(Modifier.fillMaxSize().pointerInput(Unit) {
+        awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() }
+    })
+}
+
+private fun Modifier.edgeBack(motion: BackMotion) = pointerInput(motion) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         if (down.position.x > 24.dp.toPx()) return@awaitEachGesture
@@ -239,10 +278,12 @@ private fun Modifier.edgeBack(shelf: Workspace) = pointerInput(shelf, shelf.page
             if (dx > 0f) change.consume()
         } ?: return@awaitEachGesture
         var distance = start.position.x - down.position.x
+        motion.drag(distance / size.width)
         val completed = horizontalDrag(start.id) {
             distance = it.position.x - down.position.x
+            motion.drag(distance / size.width)
             it.consume()
         }
-        if (completed && distance >= 72.dp.toPx()) shelf.back()
+        if (completed && distance >= 72.dp.toPx()) motion.back() else motion.cancel()
     }
 }

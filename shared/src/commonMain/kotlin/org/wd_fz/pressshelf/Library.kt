@@ -16,13 +16,13 @@ class Library private constructor(private val db: SQLiteConnection) : AutoClosea
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     companion object {
-        suspend fun open(path: String): Library {
+        suspend fun open(path: String, defaults: Boolean = true): Library {
             var pending: Library? = null
             try {
                 return withContext(Dispatchers.IO) {
                     Library(BundledSQLiteDriver().open(path)).also {
                         pending = it
-                        it.initialize()
+                        it.initialize(path, defaults)
                     }
                 }
             } catch (failure: Throwable) {
@@ -34,12 +34,16 @@ class Library private constructor(private val db: SQLiteConnection) : AutoClosea
         }
     }
 
-    private fun initialize() {
+    private fun initialize(path: String, defaults: Boolean) {
         db.execSQL("PRAGMA foreign_keys=ON")
         db.execSQL("PRAGMA busy_timeout=5000")
+        val version = query("PRAGMA user_version") { getInt(0) }.single()
+        if (version == 1 && path != ":memory:") {
+            // VACUUM INTO takes a consistent snapshot including any WAL pages, outside the migration.
+            execute("VACUUM INTO ?", "$path.v1-${newId()}.bak")
+        }
         transaction {
-            val version = query("PRAGMA user_version") { getInt(0) }.single()
-            if (version > 1) throw UserError("This library needs a newer version of PressShelf.")
+            if (version > 2) throw UserError("This library needs a newer version of PressShelf.")
             if (version == 0) {
                 db.execSQL(
                     """CREATE TABLE sources(
@@ -72,21 +76,32 @@ class Library private constructor(private val db: SQLiteConnection) : AutoClosea
                 db.execSQL("CREATE TRIGGER remove_fts AFTER DELETE ON articles BEGIN $remove END")
                 db.execSQL("CREATE TRIGGER update_fts AFTER UPDATE ON articles BEGIN $remove $add END")
 
-                // Snapshots, never foreign keys to the replaceable feed cache.
                 db.execSQL("CREATE TABLE saved(canonical TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)")
-                db.execSQL(
-                    """CREATE TABLE drafts(
-                        id TEXT PRIMARY KEY, heading TEXT NOT NULL, updated INTEGER NOT NULL,
-                        source_count INTEGER NOT NULL, data TEXT NOT NULL
-                    )"""
-                )
-                db.execSQL("PRAGMA user_version=1")
+            }
+            if (version < 2) {
+                db.execSQL("ALTER TABLE articles ADD COLUMN first_seen INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE articles ADD COLUMN last_seen INTEGER NOT NULL DEFAULT 0")
+                val now = nowMillis()
+                execute("UPDATE articles SET last_seen=coalesce((SELECT last_success FROM sources WHERE sources.id=source),?)", now)
+                execute("UPDATE articles SET first_seen=last_seen")
+                db.execSQL("DELETE FROM articles WHERE id NOT IN (SELECT max(id) FROM articles GROUP BY source,canonical)")
+                db.execSQL("CREATE UNIQUE INDEX source_link ON articles(source,canonical)")
+                db.execSQL("CREATE INDEX expiry ON articles(last_seen)")
+                db.execSQL("CREATE TABLE documents(id TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)")
+                if (version == 1) {
+                    query("SELECT id,data,updated FROM drafts") {
+                        val old = json.decodeFromString<LegacyDraft>(getText(1))
+                        check(old.id == getText(0))
+                        old.migrate(getLong(2))
+                    }.forEach { store(it) }
+                }
+                db.execSQL("PRAGMA user_version=2")
             }
             db.execSQL("CREATE TABLE IF NOT EXISTS preferences(name TEXT PRIMARY KEY, data TEXT NOT NULL)")
             // A newly shipped subscription might already exist as a custom
             // URL. Keep that row, its settings and its cache on upgrade.
             val existing = query("SELECT url FROM sources") { canonicalUrl(getText(0)) }.toSet()
-            publications.filterNot { canonicalUrl(it.url) in existing }.forEach { insert(it, false) }
+            publications.filterNot { canonicalUrl(it.url) in existing }.forEach { insert(it, version == 0 && defaults && it.id in defaultSources) }
         }
     }
 
@@ -176,24 +191,38 @@ class Library private constructor(private val db: SQLiteConnection) : AutoClosea
                 if (feed != null) {
                     if (feed.articles.isEmpty()) throw UserError("The feed had no usable entries.")
                     val snapshot = newId()
+                    // A publisher may change the GUID without changing the canonical URL.
+                    // Resolve a collision before the GUID upsert (including GUID swaps).
+                    val firstSeen = query("SELECT canonical,first_seen FROM articles WHERE source=?", source.id) {
+                        getText(0) to getLong(1)
+                    }.toMap()
+                    val unique = feed.articles.distinctBy { it.citation.key }
+                    for (a in unique) {
+                        execute("DELETE FROM articles WHERE source=? AND canonical=? AND guid<>?",
+                            source.id, a.citation.key, a.guid)
+                    }
                     db.prepare(
-                        """INSERT INTO articles(source,guid,canonical,url,title,author,published,rights,topics,preview,snapshot)
-                            VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(source,guid) DO UPDATE SET
+                        """INSERT INTO articles(source,guid,canonical,url,title,author,published,rights,topics,preview,snapshot,first_seen,last_seen)
+                            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(source,guid) DO UPDATE SET
                             canonical=excluded.canonical,url=excluded.url,title=excluded.title,author=excluded.author,
                             published=excluded.published,rights=excluded.rights,topics=excluded.topics,
-                            preview=excluded.preview,snapshot=excluded.snapshot"""
+                            preview=excluded.preview,snapshot=excluded.snapshot,last_seen=excluded.last_seen
+                            ON CONFLICT(source,canonical) DO NOTHING"""
                     ).use { stmt ->
-                        for (a in feed.articles) {
+                        for (a in unique) {
                             val c = a.citation
                             stmt.bind(
                                 source.id, a.guid, c.key, c.url, c.title, c.author, c.published, c.rights,
-                                a.topics, if (source.previewAllowed) a.preview else "", snapshot,
+                                a.topics, if (source.previewAllowed) a.preview else "", snapshot, firstSeen[c.key] ?: now, now,
                             )
                             stmt.step()
                             stmt.reset()
                         }
                     }
-                    execute("DELETE FROM articles WHERE source=? AND snapshot<>?", source.id, snapshot)
+                    // Only the active snapshot keeps optional excerpts.
+                    execute("UPDATE articles SET preview='' WHERE source=? AND snapshot<>? AND preview<>''", source.id, snapshot)
+                } else {
+                    execute("UPDATE articles SET last_seen=? WHERE source=? AND snapshot IN (SELECT snapshot FROM articles WHERE source=? ORDER BY last_seen DESC LIMIT 1)", now, source.id, source.id)
                 }
                 execute(
                     """UPDATE sources SET etag=?,modified=?,final_url=?,format=?,last_success=?,error=NULL
@@ -225,6 +254,8 @@ class Library private constructor(private val db: SQLiteConnection) : AutoClosea
                 args.add(utcDay(now - (days - 1) * DAY))
                 args.add(utcDay(now))
             }
+            request.from?.let { append("AND a.published>=? "); args.add(it) }
+            request.until?.let { append("AND a.published<=? "); args.add(it) }
             when (request.use) {
                 Use.Link -> append("AND a.preview='' ")
                 Use.Preview -> append("AND a.preview<>'' ")
@@ -242,7 +273,7 @@ class Library private constructor(private val db: SQLiteConnection) : AutoClosea
                 }
                 append("bm25(article_fts,12.0,6.0,1.0), ")
             }
-            append("a.published DESC, a.id DESC")
+            append("a.published DESC, a.id DESC LIMIT 500")
         }
         val seen = mutableSetOf<String>()
         query(sql, *args.toTypedArray()) {
@@ -276,27 +307,63 @@ class Library private constructor(private val db: SQLiteConnection) : AutoClosea
         execute("DELETE FROM saved WHERE canonical=?", key)
     }
 
-    suspend fun drafts() = withContext(io) {
-        query("SELECT id,heading,updated,source_count FROM drafts ORDER BY updated DESC, rowid DESC") {
-            DraftSummary(getText(0), getText(1), getLong(2), getInt(3))
+    suspend fun expire(days: Int, now: Long = nowMillis()) = withContext(io) {
+        transaction {
+            val cutoff = now - days.coerceIn(1, 365) * DAY
+            execute("UPDATE sources SET etag=NULL,modified=NULL WHERE last_success<?", cutoff)
+            execute("DELETE FROM articles WHERE last_seen<?", cutoff)
         }
     }
 
-    suspend fun draft(id: String): Handout? = withContext(io) {
-        query("SELECT data FROM drafts WHERE id=?", id) { json.decodeFromString<Handout>(getText(0)) }.singleOrNull()
+    suspend fun preferences() = withContext(io) {
+        query("SELECT data FROM preferences WHERE name='reading'") {
+            json.decodeFromString<Preferences>(getText(0))
+        }.singleOrNull() ?: Preferences()
     }
 
-    suspend fun saveDraft(handout: Handout) = withContext(io) {
-        execute(
-            """INSERT INTO drafts(id,heading,updated,source_count,data) VALUES(?,?,?,?,?)
-                ON CONFLICT(id) DO UPDATE SET heading=excluded.heading,updated=excluded.updated,
-                source_count=excluded.source_count,data=excluded.data""",
-            handout.id, handout.draftLabel, nowMillis(), handout.sources.size, json.encodeToString(handout)
-        )
+    suspend fun configure(value: Preferences) = withContext(io) {
+        execute("INSERT OR REPLACE INTO preferences(name,data) VALUES('reading',?)", json.encodeToString(value))
     }
 
-    suspend fun deleteDraft(id: String) = withContext(io) {
-        execute("DELETE FROM drafts WHERE id=?", id)
+    private fun store(document: Document) {
+        document.validate()
+        execute("INSERT OR REPLACE INTO documents(id,data,updated) VALUES(?,?,?)",
+            document.id, json.encodeToString(document), document.updated)
+    }
+
+    suspend fun saveDocument(document: Document) = withContext(io) { store(document) }
+    suspend fun deleteDocument(id: String) = withContext(io) { execute("DELETE FROM documents WHERE id=?", id) }
+    suspend fun documents() = withContext(io) {
+        query("SELECT data FROM documents ORDER BY updated DESC,rowid DESC") { json.decodeFromString<Document>(getText(0)) }
+    }
+
+    suspend fun backup(): ByteArray = withContext(io) {
+        val data = json.encodeToString(Backup(1, documents(), saved())).encodeToByteArray()
+        if (data.size > MAX_BACKUP_BYTES) throw UserError("The backup exceeds 32 MiB.")
+        data
+    }
+
+    suspend fun restore(data: ByteArray): Int = withContext(io) {
+        if (data.size > MAX_BACKUP_BYTES) throw UserError("Choose a backup up to 32 MiB.")
+        val backup = try {
+            Json.decodeFromString<Backup>(data.decodeToString(throwOnInvalidSequence = true))
+        } catch (_: Exception) { throw UserError("Not a PressShelf backup.") }
+        if (backup.version != 1) throw UserError("Unsupported backup version.")
+        var added = 0
+        transaction {
+            for (doc in backup.documents) {
+                if (query("SELECT id FROM documents WHERE id=?", doc.id) { getText(0) }.isEmpty()) {
+                    store(doc)
+                    added++
+                }
+            }
+            for (item in backup.bookmarks) {
+                val c = item.citation
+                if (webLink(c.url) == null || c.title.isBlank()) throw UserError("Invalid bookmark.")
+                execute("INSERT OR IGNORE INTO saved VALUES(?,?,?)", c.key, json.encodeToString(item), nowMillis())
+            }
+        }
+        added
     }
 
     private fun transaction(block: () -> Unit) {

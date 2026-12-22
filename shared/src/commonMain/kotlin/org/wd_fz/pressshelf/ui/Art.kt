@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 internal enum class Icon(val data: String) {
     Find("M10.5 3a7.5 7.5 0 1 1 0 15a7.5 7.5 0 1 1 0-15M16 16l5 5"),
     Saved("M5 21V5q0-2 2-2h10q2 0 2 2v16l-7-4.5Z"),
-    Handout("M6 2h8l5 5v13q0 2-2 2H6q-2 0-2-2V4q0-2 2-2ZM14 2v6h5M8 12h7M8 16h5"),
+    Article("M6 2h8l5 5v13q0 2-2 2H6q-2 0-2-2V4q0-2 2-2ZM14 2v6h5M8 12h7M8 16h5"),
     Sources("M4 4v16M8 4v16M13 4l6 16M12.5 5l4-1 5 15-4 1"),
     Add("M12 4v16M4 12h16"),
     Close("M6 6l12 12M18 6L6 18"),

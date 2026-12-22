@@ -1,41 +1,45 @@
 package org.wd_fz.pressshelf
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import androidx.compose.runtime.*
+import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.wd_fz.pressshelf.ui.theme.SettingsUiState
 
 enum class Page(val label: String, val shortLabel: String = label) {
-    Discover("Discover"), Saved("Saved articles", "Saved"), Handouts("Handouts"), Settings("Settings"),
-    Sources("Sources"), Theme("Theme"),
+    Discover("Search"), Saved("Saved"), Settings("Settings"), Sources("Sources"), Theme("Theme"),
 }
 
-/** File dialogs and browser intents are the only platform interactions from the UI. */
 class DeviceActions(
     val openOriginal: (String) -> Unit,
-    val importText: (draftId: String) -> Unit,
-    val export: (Handout) -> Unit,
-    val saveWorksheet: (String) -> Unit,
+    val importText: (String) -> Unit,
+    val export: (Document) -> Unit,
+    val saveBackup: (ByteArray) -> Unit = {},
+    val importBackup: () -> Unit = {},
+    val viewPage: (String) -> Unit = openOriginal,
+    val credential: (suspend (String?) -> String)? = null,
+    val scheduling: Boolean = false,
 )
 
 data class Notice(val text: String, val failure: Boolean = false)
 
-/** Owned by the desktop window or the Android ViewModel, on the UI dispatcher. */
-class Workspace(private val scope: CoroutineScope, private val path: String) {
+class Workspace(
+    private val scope: CoroutineScope,
+    private val path: String,
+    private val autoIndex: Boolean = true,
+    private val providers: List<SearchProvider> = archives,
+) {
     private var opened: Library? = null
     private val library get() = checkNotNull(opened)
+    private val http = lazy { feedClient() }
+    private val client by http
+    private val sessions = providers.associate { it.id to ProviderSession(it) }
     private var searchJob: Job? = null
     private var autoSave: Job? = null
-    private var loadingDraft: Job? = null
+    private var bodyJob: Job? = null
+    private var refreshJob: Job? = null
+    private var schedule: Job? = null
     private val writes = Mutex()
-
     var ready by mutableStateOf(false)
         private set
     var openError by mutableStateOf<String?>(null)
@@ -44,48 +48,51 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
         private set
     var page by mutableStateOf(Page.Discover)
         private set
-
     var theme by mutableStateOf(SettingsUiState())
         private set
     private var persistedTheme = theme
+    var prefs by mutableStateOf(Preferences())
+        private set
     private var sourcesParent = Page.Discover
-    val canGoBack get() = showingDetail || page == Page.Theme || page == Page.Sources
-
     var sources by mutableStateOf(emptyList<Source>())
         private set
     var sourceId by mutableStateOf<String?>(null)
     var refreshing by mutableStateOf(false)
         private set
-    var preparingWorksheet by mutableStateOf(false)
-        private set
-    val sourcesBusy get() = refreshing || preparingWorksheet
-
+    val sourcesBusy get() = refreshing
     var search by mutableStateOf(Search())
         private set
     var results by mutableStateOf(emptyList<Article>())
         private set
+    private var local = emptyList<Article>()
+    var remote by mutableStateOf<Map<String, ProviderPage>>(emptyMap())
+        private set
+    var pending by mutableStateOf(setOf<String>())
+        private set
     var article by mutableStateOf<Article?>(null)
         private set
-    var saved by mutableStateOf(emptyList<SavedArticle>())
+    var bookmarks by mutableStateOf(emptyList<SavedArticle>())
         private set
-    var savedEditor by mutableStateOf<SavedArticle?>(null)
+    var documents by mutableStateOf(emptyList<Document>())
         private set
-    var drafts by mutableStateOf(emptyList<DraftSummary>())
+    var current by mutableStateOf<Document?>(null)
         private set
-    var draft by mutableStateOf<Handout?>(null)
+    var bodyStatus by mutableStateOf("")
+        private set
+    var editing by mutableStateOf(false)
         private set
     var dirty by mutableStateOf(false)
         private set
-
+    private val undo = ArrayDeque<Revision>()
+    private val redo = ArrayDeque<Revision>()
     val subscriptions get() = sources.filter { it.enabled }
     val emptyLibrary get() = subscriptions.none { it.count > 0 }
-    val showingDetail get() = sourceId != null || article != null || savedEditor != null || draft != null
-
-    init {
-        open()
-    }
-
+    val showingDetail get() = sourceId != null || article != null || current != null
+    val canGoBack get() = showingDetail || page == Page.Theme || page == Page.Sources
+    val returnReader get() = editing && article != null
     private var opening = false
+
+    init { open() }
 
     fun open() {
         if (opening || ready) return
@@ -96,19 +103,27 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
                 opened = Library.open(path)
                 theme = library.loadTheme()
                 persistedTheme = theme
-                sources = library.sources()
-                saved = library.saved()
-                drafts = library.drafts()
-                results = library.search()
+                prefs = library.preferences()
+                library.expire(prefs.retention)
+                reload()
+                reloadSaved()
                 ready = true
+                if (autoIndex) {
+                    schedule = scope.launch {
+                        while (isActive) {
+                            foreground()
+                            delay(15 * 60_000L)
+                        }
+                    }
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
                 openError = (failure as? UserError)?.message
-                    ?: "Could not open local storage. Check free space and folder access, then try again."
+                    ?: "Could not open or upgrade the library. Original data was kept. Check free space and retry."
             } finally {
                 opening = false
-                if (!ready) close()
+                if (!ready) { opened?.close(); opened = null }
             }
         }
     }
@@ -129,26 +144,36 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
         }
     }
 
-    fun navigate(to: Page) = leaveEditor {
-        if (to == Page.Sources && page != Page.Sources) {
-            sourcesParent = if (page == Page.Discover) Page.Discover else Page.Settings
-        }
-        page = to
-        sourceId = null
-        article = null
-        savedEditor = null
-        draft = null
-        dirty = false
+    fun navigate(to: Page) {
+        if (to == page && !showingDetail) return
+        saveAndLeave { showPage(to) }
     }
 
-    fun back() = navigate(
-        when {
+    private fun showPage(to: Page) {
+        if (to == Page.Sources && page != Page.Sources) sourcesParent = if (page == Page.Discover) page else Page.Settings
+        page = to
+        sourceId = null
+        bodyJob?.cancel()
+        article = null
+        current = null
+        editing = false
+        dirty = false
+        undo.clear()
+        redo.clear()
+        bodyStatus = ""
+    }
+
+    internal val backTarget
+        get() = when {
             showingDetail -> page
             page == Page.Theme -> Page.Settings
             page == Page.Sources -> sourcesParent
             else -> page
         }
-    )
+
+    fun back() = saveAndLeave {
+        if (returnReader) editing = false else showPage(backTarget)
+    }
 
     internal fun updateTheme(change: SettingsUiState.() -> SettingsUiState) {
         theme = theme.change().normalized()
@@ -163,64 +188,125 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
         }
     }
 
-    fun find(request: Search) {
-        search = request
-        article = null
-        searchJob?.cancel()
-        searchJob = action {
-            delay(90)
-            results = library.search(request)
+    fun configure(settings: Preferences) {
+        val old = prefs
+        prefs = settings
+        if (!prefs.online) {
+            refreshJob?.cancel()
+            bodyJob?.cancel()
+            if (article != null && current == null) bodyStatus = "Offline · Online requests disabled"
+        }
+        if (old.online != prefs.online || old.disabled != prefs.disabled) find(search)
+        action {
+            writes.withLock { library.configure(prefs) }
+            if (old.retention != prefs.retention) { library.expire(prefs.retention); reload() }
+            if (old.online != prefs.online || old.interval != prefs.interval) foreground()
         }
     }
 
-    fun select(item: Article) { article = item }
+    private fun merge() {
+        results = mergeResults(search, listOf(local, reviewedMatches(search)) + remote.keys.sorted().map { remote.getValue(it).hits })
+    }
+
+    fun find(request: Search) {
+        searchJob?.cancel()
+        extra.values.forEach { it.cancel() }; extra.clear()
+        search = request
+        local = emptyList()
+        remote = emptyMap()
+        pending = emptySet()
+        merge()
+        val active = sessions.values.filter { s ->
+            prefs.online && request.text.isNotBlank() && s.provider.id !in prefs.disabled &&
+                (request.sourceId == null || request.sourceId == s.provider.id)
+        }
+        pending = active.map { it.provider.id }.toSet()
+        searchJob = scope.launch {
+            launch {
+                val rows = library.search(request)
+                ensureActive()
+                local = rows
+                merge()
+            }
+            delay(400)
+            active.forEach { session -> launch { load(session, request, 1) } }
+        }
+    }
+
+    private suspend fun load(session: ProviderSession, request: Search, page: Int) {
+        val id = session.provider.id
+        val result = session.load(client, request, page)
+        currentCoroutineContext().ensureActive()
+        if (!prefs.online || search != request) return
+        val previous = remote[id]?.hits.orEmpty()
+        remote = remote + (id to result.copy(hits = (previous + result.hits).distinctBy { it.citation.key },
+            next = if (result.error == null) result.next else page))
+        pending -= id
+        merge()
+    }
+
+    private var nextBrave = 0L
+    private var braveDomain: String? = null
+    private val extra = mutableMapOf<String, Job>()
+    fun more(id: String, provider: SearchProvider? = null) {
+        val session = provider?.let(::ProviderSession) ?: sessions[id] ?: return
+        if (!prefs.online || id in pending || search.text.isBlank()) return
+        if (provider is Brave && nowMillis() < nextBrave) {
+            notify("Wait before sending another paid request.", true)
+            return
+        }
+        if (provider is Brave) nextBrave = nowMillis() + 2000
+        val request = search
+        if (provider is Brave && provider.domain != braveDomain) {
+            braveDomain = provider.domain
+            remote -= id
+        }
+        if (remote[id]?.let { it.error == null && it.next == null } == true) {
+            notify("No more results from this provider.")
+            return
+        }
+        val next = remote[id]?.next ?: 1
+        pending += id
+        extra[id] = scope.launch { load(session, request, next) }
+    }
 
     private suspend fun reload() {
         sources = library.sources()
-        if (search.sourceId != null && subscriptions.none { it.id == search.sourceId })
-            search = search.copy(sourceId = null)
         val request = search
         val hits = library.search(request)
         if (request == search) {
-            results = hits
-            article = article?.let { selected -> hits.find { it.citation.key == selected.citation.key } }
+            local = hits
+            merge()
         }
     }
 
-    fun worksheet(save: (String) -> Unit) {
-        if (sourcesBusy || subscriptions.isEmpty()) return
-        preparingWorksheet = true
-        action {
-            try {
-                save(library.pilotSnapshot().worksheet())
-            } finally {
-                preparingWorksheet = false
-            }
-        }
+    private var active = true
+    fun background() { active = false }
+    fun resume() { active = true; foreground() }
+
+    private fun foreground() {
+        if (active && autoIndex && ready && prefs.interval > 0) refresh(dueOnly = true)
     }
 
-    fun refresh() {
-        if (sourcesBusy || subscriptions.isEmpty()) return
+    fun refresh(dueOnly: Boolean = false) {
+        if (!prefs.online || refreshing || subscriptions.isEmpty()) return
+        val cutoff = if (dueOnly) nowMillis() - prefs.interval * 3600_000L else Long.MAX_VALUE
+        if (subscriptions.none { (it.lastSuccess ?: 0) <= cutoff }) return
         refreshing = true
-        action {
+        refreshJob = action {
             try {
-                val status = Refresh().use { it.run(library) }
+                val status = Refresh().use { it.run(library, cutoff) }
+                library.expire(prefs.retention)
                 reload()
                 val failures = status.count { it.error != null }
-                when {
-                    failures > 0 -> notify(
-                        "$failures of ${status.size} sources failed. Previous results are kept. See Sources.", true
-                    )
-                    else -> notify("Sources refreshed. ${results.size} articles match your current filters.")
-                }
-            } finally {
-                refreshing = false
-            }
+                if (!dueOnly) notify(if (failures == 0) "Index updated." else
+                    "$failures unavailable. Previous results kept. See Sources.", failures > 0)
+            } finally { refreshing = false }
         }
     }
 
     fun enable(source: Source, enabled: Boolean) {
-        action { library.enable(source.id, enabled); reload() }
+        action { library.enable(source.id, enabled); reload(); if (enabled) foreground() }
     }
 
     fun allowPreviews(source: Source, enabled: Boolean) {
@@ -236,7 +322,8 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
             library.addSource(name, url)
             reload()
             done()
-            notify("Source added. Refresh to load its articles.")
+            foreground()
+            notify("Source added.")
         }
     }
 
@@ -249,145 +336,181 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
         }
     }
 
-    fun save(citation: Citation, openEditor: Boolean = false, done: () -> Unit = {}) {
-        action {
-            val existing = saved.any { it.citation.key == citation.key }
-            library.save(SavedArticle(citation))
-            saved = library.saved()
-            done()
-            if (openEditor) editSaved(saved.first { it.citation.key == citation.key })
-            notify(if (existing) "This article is already saved." else "Article saved.")
-        }
+    private suspend fun reloadSaved() {
+        documents = library.documents()
+        bookmarks = library.saved()
     }
 
-    fun editSaved(item: SavedArticle) = leaveEditor {
-        page = Page.Saved
-        sourceId = null
-        article = null
-        draft = null
-        savedEditor = item
-        dirty = false
-    }
-
-    fun updateNotes(notes: Notes) {
-        savedEditor = savedEditor?.copy(notes = notes) ?: return
-        changed()
-    }
-
-    fun removeSaved(item: SavedArticle) {
-        autoSave?.cancel()
-        action {
-            writes.withLock {
-                library.unsave(item.citation.key)
-                saved = library.saved()
-                if (savedEditor?.citation?.key == item.citation.key) {
-                    savedEditor = null
-                    dirty = false
+    fun select(item: Article) {
+        saveAndLeave {
+            showPage(page)
+            article = item
+            val key = item.citation.key
+            current = documents.find { it.id == key }
+            val entry = reviewed[key]
+            when {
+                current != null -> Unit
+                entry == null -> bodyStatus = "Full text available only at the publisher"
+                !prefs.online -> bodyStatus = "Offline · Connect to retrieve this article"
+                else -> {
+                    bodyStatus = "Retrieving full text…"
+                    bodyJob = scope.launch {
+                        try {
+                            val content = withContext(Dispatchers.IO) { readApproved(fetch(client, entry.endpoint), entry) }
+                            ensureActive()
+                            val old = bookmarks.find { it.citation.key == key }?.notes
+                            val notes = listOfNotNull(old?.introduction, old?.vocabulary, old?.questions)
+                                .filter { it.isNotBlank() }.joinToString("\n")
+                            current = Document(content, notes = notes)
+                            bodyStatus = ""
+                        } catch (e: Exception) {
+                            ensureActive()
+                            bodyStatus = (e as? UserError)?.message ?: "Full text unavailable · Check your connection"
+                        }
+                    }
                 }
             }
-            notify("Removed from Saved articles. Existing handouts keep their citations.")
         }
     }
 
-    fun newHandout(item: SavedArticle? = null) = leaveEditor {
-        page = Page.Handouts
-        sourceId = null
-        article = null
-        savedEditor = null
-        draft = Handout(sources = listOfNotNull(item))
-        dirty = false
-        if (item != null) changed()
+    fun bookmark(item: SavedArticle) {
+        action { library.save(item, updateNotes = true); reloadSaved(); notify("Bookmarked · Link and notes only") }
     }
 
-    fun openHandout(id: String) = leaveEditor {
-        loadingDraft = action {
-            val loaded = library.draft(id) ?: throw UserError("This handout could not be found.")
-            draft = loaded
-            dirty = false
-        }
+    fun unbookmark(key: String) {
+        action { library.unsave(key); reloadSaved() }
     }
 
-    fun update(value: Handout) {
-        if (value.id != draft?.id) return
-        draft = value
-        changed()
-    }
-
-    // Both file pickers can return after the teacher switches handouts.
-    fun appendText(draftId: String?, text: String) {
-        val current = draft
-        if (current == null || current.id != draftId) {
-            notify("Reopen your draft and select the file again.", true)
-            return
-        }
-        if (text.length > MAX_READING_CHARS ||
-            (current.reading.isNotBlank() && current.reading.length + 2 + text.length > MAX_READING_CHARS)) {
-            notify("The combined reading is too long. Shorten it or import into a new handout.", true)
-            return
-        }
-        val content = if (current.reading.isBlank()) text else current.reading + "\n\n" + text
-        update(current.copy(reading = content))
-        notify("Text added to the reading.")
-    }
-
-    fun deleteHandout(id: String) {
-        autoSave?.cancel()
+    fun saveDocument(doc: Document) {
         action {
             writes.withLock {
-                library.deleteDraft(id)
-                drafts = library.drafts()
-                if (draft?.id == id) {
-                    draft = null
-                    dirty = false
-                }
+                library.saveDocument(doc)
+                if (doc.content.citation != null) library.unsave(doc.id)
+                reloadSaved()
             }
-            notify("Handout deleted.")
+            notify("Saved offline")
         }
     }
 
-    private fun changed() {
-        loadingDraft?.cancel()
+    fun remove(id: String) {
+        action {
+            writes.withLock { library.deleteDocument(id); reloadSaved() }
+            if (current?.id == id) showPage(page)
+        }
+    }
+
+    fun newArticle() {
+        saveAndLeave {
+            showPage(Page.Saved)
+            current = Document(ArticleContent(Revision()))
+            editing = true
+        }
+    }
+
+    fun read(doc: Document) {
+        saveAndLeave {
+            showPage(Page.Saved)
+            article = Article("offline", doc.id, doc.content.citation ?: Citation(doc.revision.label, "Personal article", ""))
+            current = doc
+        }
+    }
+
+    fun edit() {
+        if (current?.content?.editable == true) {
+            undo.clear()
+            redo.clear()
+            editing = true
+        }
+    }
+
+    fun change(revision: Revision, record: Boolean = true) {
+        val doc = current ?: return
+        if (!editing || !doc.content.editable || revision == doc.revision) return
+        if (revision.blocks.sumOf { it.text.length.toLong() } > MAX_READING_CHARS) {
+            notify("Article too long.", true)
+            return
+        }
+        if (record) {
+            if (undo.size == 60) undo.removeFirst()
+            undo.addLast(doc.revision)
+            redo.clear()
+        }
+        current = doc.copy(revision = revision, updated = nowMillis())
         dirty = true
         autoSave?.cancel()
-        autoSave = action { delay(550); flush() }
+        autoSave = action { delay(450); flush() }
     }
 
-    private fun leaveEditor(next: () -> Unit) {
-        loadingDraft?.cancel()
-        autoSave?.cancel()
-        if (!dirty) next() else action {
-            flush()
-            if (!dirty) next()
+    fun history(forward: Boolean) {
+        val from = if (forward) redo else undo
+        val to = if (forward) undo else redo
+        val doc = current ?: return
+        if (from.isNotEmpty()) {
+            to.addLast(doc.revision)
+            change(from.removeLast(), record = false)
         }
+    }
+
+    fun appendText(id: String?, text: String) {
+        val doc = current
+        if (doc == null || doc.id != id || !editing) {
+            notify("Article closed. Import again in the intended editor.", true)
+            return
+        }
+        val before = doc.revision.blocks.takeUnless { it.singleOrNull()?.text == "" }.orEmpty()
+        val blocks = before + text.lines().map { Block(it) }
+        if (before.isEmpty() && doc.content.citation == null && doc.content.original.blocks == listOf(Block(""))) {
+            current = doc.copy(content = ArticleContent(doc.revision.copy(blocks = blocks), id = id))
+        }
+        change(doc.revision.copy(blocks = blocks))
+    }
+
+    private fun saveAndLeave(next: () -> Unit): Job? {
+        autoSave?.cancel()
+        if (!dirty) { next(); return null }
+        return action { flush(); if (!dirty) next() }
     }
 
     suspend fun flush(force: Boolean = false) {
         writes.withLock {
             persistTheme()
-            if (!dirty && !force) return@withLock
-            val handout = draft
-            val current = savedEditor
-            if (handout != null) {
-                library.saveDraft(handout)
-                drafts = library.drafts()
-            } else if (current != null) {
-                library.save(current, updateNotes = true)
-                saved = library.saved()
-            }
-            if (handout == draft && current == savedEditor) dirty = false
+            if (!dirty && !force) return
+            val doc = current ?: return
+            library.saveDocument(doc)
+            reloadSaved()
+            if (doc == current) dirty = false
         }
     }
 
     fun saveNow() {
-        autoSave?.cancel()
+        action { flush(true); notify("Saved offline") }
+    }
+
+    fun organize(doc: Document) {
+        if (current?.id == doc.id) current = doc
+        saveDocument(doc)
+    }
+
+    fun backup(save: (ByteArray) -> Unit) {
+        action { flush(); save(library.backup()) }
+    }
+
+    fun restore(bytes: ByteArray) {
         action {
-            flush(force = true)
-            notify(if (page == Page.Handouts) "Draft saved on this device." else "Notes saved.")
+            val added = library.restore(bytes)
+            reloadSaved()
+            notify("Imported $added articles. Existing items kept.")
         }
     }
 
     fun close() {
         ready = false
+        schedule?.cancel()
+        refreshJob?.cancel()
+        bodyJob?.cancel()
+        searchJob?.cancel()
+        extra.values.forEach { it.cancel() }
+        if (http.isInitialized()) client.close()
         opened?.close()
         opened = null
     }

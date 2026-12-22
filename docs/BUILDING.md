@@ -1,12 +1,12 @@
 # Build and verify PressShelf
 
-For installation and first use, start with the [teacher guide](../README.md). The tools below are for developers. Neither client requires a separately installed JDK, .NET SDK or office suite.
+For installation and first use, start with the [user guide](../README.md). The tools below are for developers. Neither client requires a separately installed JDK, .NET SDK or office suite.
 
 ## Prerequisites
 
 - Use a 64-bit JDK 21 with `JAVA_HOME` set. The checked-in wrapper pins Gradle 9.9.3 and its distribution checksum. No global Gradle installation is needed.
 - Install Android SDK Platform 37.2, Platform Tools and Build Tools 37.0.0 from Android Studio or the command-line tools. Set `ANDROID_HOME` to the SDK directory or use `sdk.dir` in a local `local.properties`.
-- Use Windows x64 to create the MSI. Compose uses the Windows JDK's `jpackage` and downloads the WiX tools as part of packaging. A desktop session is needed for interactive use.
+- Use Windows x64 with the .NET 8 SDK to create the MSI and compile the isolated .NET Framework 4.8 WebView2 helper. Compose uses the Windows JDK's `jpackage` and downloads the WiX tools as part of packaging. A desktop session is needed for interactive use.
 - The first Gradle run downloads plugins and dependencies from the configured repositories. Offline tests use local fixtures. The optional feed check makes HTTPS requests.
 
 Clone the repository and run commands from its root. On Windows use `.\gradlew.bat` wherever these examples show `./gradlew`.
@@ -17,7 +17,7 @@ Clone the repository and run commands from its root. On Windows use `.\gradlew.b
 | --- | --- | --- |
 | Run the desktop app | `./gradlew :desktopApp:run` | Opens a desktop window |
 | Bundle a desktop runtime | `./gradlew :desktopApp:createDistributable` | `desktopApp/build/compose/binaries/main/app/` |
-| Build the Windows x64 installer | `.\gradlew.bat :desktopApp:packageMsi` | `desktopApp\build\compose\binaries\main\msi\PressShelf-1.2.0.msi` |
+| Build the Windows x64 installer | `.\gradlew.bat :desktopApp:packageMsi` | `desktopApp\build\compose\binaries\main\msi\PressShelf-2.0.0.msi` |
 | Build the Android pilot | `./gradlew :androidApp:assemblePilot` | `androidApp/build/outputs/apk/pilot/androidApp-pilot.apk` |
 | Install the pilot on a connected test device | `./gradlew :androidApp:installPilot` | `org.wd_fz.pressshelf.pilot` |
 | Install a debug build | `./gradlew :androidApp:installDebug` | `org.wd_fz.pressshelf.debug` |
@@ -52,9 +52,9 @@ Use a dedicated test device or emulator for connected tests. Gradle installs ins
 | Desktop workflow tests | `desktopApp/build/reports/tests/test/index.html` |
 | Device tests | `shared/build/reports/androidTests/` and `androidApp/build/reports/androidTests/` |
 | Android lint | `androidApp/build/reports/lint-results-debug.html` |
-| Synthetic handouts | `shared/build/reports/handouts/sourced.docx` and `offline.docx` |
+| Synthetic articles | `shared/build/reports/articles/sourced.docx` and `offline.docx` |
 
-The installed Windows launcher also accepts `--verify-installation`. This runs the same in-memory FTS5, draft and DOCX check as the Android package test. It keeps the user's library untouched. Test the exit code in PowerShell.
+The installed Windows launcher also accepts `--verify-installation`. This runs the same in-memory FTS5, revision and DOCX check as the Android package test. It keeps the user's library untouched. Test the exit code in PowerShell.
 
 ```powershell
 $app = Join-Path $env:LOCALAPPDATA 'PressShelf\PressShelf.exe'
@@ -67,14 +67,14 @@ To write the two synthetic files, pass a new directory as the second argument. F
 For an independent schema and hyperlink check, install the .NET 8 SDK on a development machine. After the JVM tests, run the following command. Every file should report zero validation issues.
 
 ```sh
-dotnet run --project checks/docx -- shared/build/reports/handouts/sourced.docx shared/build/reports/handouts/offline.docx
+dotnet run --project checks/docx -- shared/build/reports/articles/sourced.docx shared/build/reports/articles/offline.docx
 ```
 
-Extra DOCX paths can be supplied as arguments. To compare both pairs, run `dotnet run --project checks/docx -- --compare windows-folder android-folder` with the two output directories. This checks the five uncompressed OOXML parts in each pair before running the schema and hyperlink checks. See the [pilot guide](PILOT.md) for the separate Word and WPS checks.
+Extra DOCX paths can be supplied as arguments. To compare both pairs, run `dotnet run --project checks/docx -- --compare windows-folder android-folder` with the two output directories. This checks the six uncompressed OOXML parts in each pair before running the schema and hyperlink checks. See the [pilot guide](PILOT.md) for the separate Word and WPS checks.
 
 ## Check a school network
 
-Teachers can use **Settings → Sources → Save pilot worksheet** with no development tools. The worksheet uses the most recent cached results and makes no requests. It includes selected feed URLs, titles and links. Exclude private feeds and keep the report local if it contains private addresses.
+Run `./gradlew :shared:archiveCheck` to try the 15 topics against the enabled archives and check the reviewed NASA and NOAA text. This opt-in diagnostic makes network requests and writes `shared/build/reports/archives.md`. Inspect the candidates on your own network. The results vary over time.
 
 For an automated connectivity sample on a development machine, run `./gradlew :shared:preflight`. This explicitly requests the four primary feeds, checks up to two original article links per feed and refreshes the feeds a second time. It runs in memory and writes `shared/build/reports/preflight.md`. The Markdown report contains links, headlines and status information. It stores no article page text. Check the results by hand for classroom suitability. The app does not run this command at startup.
 
@@ -97,7 +97,7 @@ For the [complete subscription directory](FEEDS.md), run `./gradlew :shared:pref
 
 ## Code map
 
-- `shared/src/commonMain` contains the model, subscription snapshots, SQLite FTS5 ranking, editor state, rights boundary, worksheet, document XML and Compose/Miuix UI.
+- `shared/src/commonMain` contains the model, retained feed metadata, SQLite FTS5 ranking, editor state, rights boundary, search providers, document XML and Compose/Miuix UI.
 - `shared/src/jvmSharedMain` contains JVM and Android implementations of the Ktor/OkHttp client, SAX reader, URL and date handling, TXT decoder and DOCX ZIP writer.
 - `desktopApp` owns the desktop window, browser launch, native dialogs and packaging. `androidApp` owns the activity, retained view model and system document picker.
 - `checks/docx` is an optional verification program. `checks/android-emulator.sh` targets a disposable GitHub-hosted Linux runner and sets up an Android 16 emulator. For a local device, use the connected test commands above.

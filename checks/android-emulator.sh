@@ -45,7 +45,28 @@ done
 namespace=org.wd_fz.pressshelf
 if [[ $# == 1 ]]; then
     package="$namespace"
-    adb -e install "$1"
+    # Only the fresh CI AVD is used. The old APK creates its own v1 schema.
+    tools="$ANDROID_HOME/build-tools/37.0.0"
+    old=PressShelf-1.2.0.apk
+    echo "a17440ecacc8e27891125a8a6eccefc66ece47685a61ab15a0b70298b7ab7344  $old" | sha256sum -c -
+    signer() { "$tools/apksigner" verify --print-certs "$1" | grep 'certificate SHA-256 digest:'; }
+    test "$(signer "$old")" = "$(signer "$1")"
+    adb -e root
+    adb -e wait-for-device
+    adb -e install "$old"
+    adb -e shell am start -W -n "$package/$namespace.MainActivity"
+    db="/data/user/0/$package/no_backup/library.db"
+    for attempt in {1..30}; do
+        if adb -e shell test -s "$db"; then break; fi
+        sleep 1
+    done
+    sleep 3
+    adb -e shell am force-stop "$package"
+    adb -e pull "$db" "$RUNNER_TEMP/old.db"
+    python3 "$(dirname "$0")/upgrade.py" seed "$RUNNER_TEMP/old.db"
+    adb -e push "$RUNNER_TEMP/old.db" /data/local/tmp/sample.db
+    adb -e shell "cat /data/local/tmp/sample.db > '$db'"
+    adb -e install -r "$1"
 else
     package="$namespace.pilot"
     adb -e install androidApp/build/outputs/apk/pilot/*.apk
@@ -57,9 +78,9 @@ for attempt in {1..10}; do
     if adb -e shell uiautomator dump /sdcard/start.xml >/dev/null &&
         adb -e exec-out cat /sdcard/start.xml >"$RUNNER_TEMP/start.xml" &&
         grep -Fq "package=\"$package\"" "$RUNNER_TEMP/start.xml" &&
-        grep -Fq 'Choose sources' "$RUNNER_TEMP/start.xml" &&
-        grep -Fq 'New handout' "$RUNNER_TEMP/start.xml"; then
-        echo "$package opened with an empty library and standalone handout action."
+        grep -Fq 'Search articles' "$RUNNER_TEMP/start.xml" &&
+        grep -Fq 'New article' "$RUNNER_TEMP/start.xml"; then
+        echo "$package opened with an search field and standalone article action."
         break
     fi
     if [[ $attempt == 1 || $attempt == 4 || $attempt == 10 ]]; then
@@ -80,8 +101,15 @@ for attempt in {1..10}; do
     sleep 2
 done
 # The signed release runs on a clean signing runner without the Gradle build.
-if [[ $# == 1 ]]; then exit 0; fi
-./gradlew :shared:connectedAndroidDeviceTest :androidApp:connectedDebugAndroidTest --continue --stacktrace
+if [[ $# == 1 ]]; then
+    adb -e shell am force-stop "$package"
+    adb -e shell "ls $db.v1-*.bak"
+    adb -e pull "$db" "$RUNNER_TEMP/upgraded.db"
+    python3 "$(dirname "$0")/upgrade.py" verify "$RUNNER_TEMP/upgraded.db"
+    exit 0
+fi
+./gradlew :shared:connectedAndroidDeviceTest :androidApp:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.auditReaders=true --continue --stacktrace
+adb -e logcat -d -s ReaderAudit:I
 
 # Gradle collects the DOCX files written by the instrumentation target before
 # uninstalling it. Stage just this device's two exports alongside test results.

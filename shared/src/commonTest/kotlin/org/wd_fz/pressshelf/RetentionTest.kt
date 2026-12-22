@@ -44,7 +44,7 @@ class RetentionTest {
         }
 
         Refresh(client).use { refresh ->
-            Library.open(":memory:").use { db ->
+            Library.open(":memory:", defaults = false).use { db ->
                 db.enable(sample.id, true)
                 repeat(4) { i ->
                     round = i
@@ -65,32 +65,34 @@ class RetentionTest {
     }
 
     @Test
-    fun snapshotsDropExpiredArticlesAndDoNotRestoreRevokedPreviews() = runTest {
-        Library.open(":memory:").use { db ->
+    fun rollingWindowsKeepMetadataAndDoNotRestoreRevokedPreviews() = runTest {
+        Library.open(":memory:", defaults = false).use { db ->
             db.load(sample, rss)
             val one = rss.substringBefore("<item><guid>B") + "</channel></rss>"
             db.load(sample, one)
-            assertEquals(1, db.search().size)
-            assertTrue(db.search(Search("teenagers")).isEmpty())
+            assertEquals(2, db.search().size)
+            assertEquals(1, db.search(Search("teenagers")).size)
             assertEquals(1, db.search(Search("preview")).size)
             val pending = Download(sample.publication.url, sample.parse(rss), "old-permissions")
             db.allowPreviews(sample.id, false)
             db.accept(sample, pending)
             assertTrue(db.search(Search("preview")).isEmpty())
-            assertEquals(1, db.search().size)
+            assertEquals(2, db.search().size)
             assertNull(db.sources().first().etag)
             db.enable(sample.id, false)
             assertTrue(db.search().isEmpty())
             db.enable(sample.id, true)
-            assertEquals(1, db.search().size)
+            assertEquals(2, db.search().size)
             assertFalse(db.sources().first().stale(1_773_576_000_000))
             assertTrue(db.sources().first().stale(1_773_576_000_000 + 31 * DAY))
+            db.expire(30, 1_773_576_000_000 + 31 * DAY)
+            assertTrue(db.search().isEmpty())
         }
     }
 
     @Test
     fun aFailedOrEmptySnapshotCannotEraseGoodData() = runTest {
-        Library.open(":memory:").use { db ->
+        Library.open(":memory:", defaults = false).use { db ->
             db.load(sample, rss)
             val before = db.search()
             assertFailsWith<UserError> { db.accept(sample, Download(sample.publication.url, Feed("RSS", emptyList()))) }
@@ -119,25 +121,25 @@ class RetentionTest {
                 preview = preview,
             )
         }
-        Library.open(":memory:").use { db ->
+        Library.open(":memory:", defaults = false).use { db ->
             db.enable(sample.id, true)
             db.allowPreviews(sample.id, true)
             db.accept(sample, Download(sample.publication.url, Feed("RSS", feed)))
             val hits = db.search(Search("rivers and forests"))
             assertEquals(entries.map { it.first }.take(2), hits.take(2).map { it.citation.title })
             assertEquals(4, hits.size)
-            assertTrue(db.drafts().isEmpty())
+            assertTrue(db.documents().isEmpty())
             assertTrue(db.saved().isEmpty())
         }
     }
     @Test
     fun pilotUsesTheRealRankingsAndOnlySelectedPublicMetadata() = runTest {
-        Library.open(":memory:").use { db ->
+        Library.open(":memory:", defaults = false).use { db ->
             db.load(sample, rss)
             db.load(second, atom)
             db.enable(second.id, false)
             db.save(SavedArticle(Citation("Manual secret", "Teacher", "https://private.example/article")))
-            db.saveDraft(Handout(reading = "Private lesson"))
+            db.saveDocument(Document(ArticleContent(Revision("Private lesson"))))
             val snapshot = db.pilotSnapshot(1_773_576_000_000)
             assertEquals(15, snapshot.topics.size)
             assertEquals(2, snapshot.uniqueCount)

@@ -37,9 +37,9 @@ class Refresh internal constructor(
 ) : AutoCloseable {
     constructor() : this(feedClient())
 
-    suspend fun run(library: Library): List<RefreshResult> = coroutineScope {
+    suspend fun run(library: Library, dueBefore: Long = Long.MAX_VALUE): List<RefreshResult> = coroutineScope {
         val requests = Semaphore(4)
-        library.sources().filter { it.enabled }.map { source ->
+        library.sources().filter { it.enabled && (it.lastSuccess ?: 0) <= dueBefore }.map { source ->
             async(Dispatchers.IO) {
                 requests.withPermit { refreshOne(library, source) }
             }

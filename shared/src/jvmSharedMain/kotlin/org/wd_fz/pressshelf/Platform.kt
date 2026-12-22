@@ -109,3 +109,6 @@ internal fun parseDay(raw: String): String? {
         null
     }
 }
+
+internal actual fun digest(value: String) = java.security.MessageDigest.getInstance("SHA-256")
+    .digest(value.encodeToByteArray()).toHexString()

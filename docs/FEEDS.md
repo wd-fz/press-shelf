@@ -2,9 +2,9 @@
 
 PressShelf includes 38 English-language feeds across seven topics. Open **Settings → Sources** to search by publication or subject. On a phone, swipe the category row sideways for more topics. **Selected** lists the feeds you have enabled. The list filters only change what you see. **Refresh sources** checks every selected feed.
 
-All presets start off. A subscription indexes links and citation metadata on this device. Check the publisher's terms before enabling previews or sharing material. The links below point to RSS or Atom feeds. For a listening lesson, open the original page to play the recording.
+New libraries enable 12 presets for automatic indexing. Existing libraries retain their choices. A subscription indexes links and citation metadata on this device. Check the publisher's terms before enabling previews or sharing material. The links below point to RSS or Atom feeds. For a listening lesson, open the original page to play the recording.
 
-## Verification on 22 December 2026
+## Historical v1.2.0 verification on 22 December 2026
 
 The [application preflight](BUILDING.md#check-a-school-network) ran on a development network at 04:29 UTC. It parsed all 38 feeds and sampled two original links from each. All 76 requests returned HTTP 200. A successful response does not establish full article access, permission to reuse content or suitability for a class.
 

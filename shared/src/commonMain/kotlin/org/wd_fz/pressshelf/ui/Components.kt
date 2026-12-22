@@ -169,6 +169,7 @@ internal fun Field(
     lines: Int = 1,
     limit: Int = 4096,
     search: Boolean = false,
+    secret: Boolean = false,
     onChange: (String) -> Unit,
 ) {
     val shelf = LocalShelf.current
@@ -187,6 +188,7 @@ internal fun Field(
                 .border(if (focused) 1.5.dp else 1.dp, if (focused) Accent else Line, Edge)
                 .semantics { contentDescription = label },
             textStyle = TextStyle(color = Ink, fontSize = 15.sp, lineHeight = 23.sp, fontFamily = FontFamily.SansSerif),
+            visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
             singleLine = lines == 1, minLines = lines, maxLines = if (lines == 1) 1 else lines * 2,
             keyboardOptions = if (search) KeyboardOptions(imeAction = ImeAction.Search) else KeyboardOptions.Default,
             keyboardActions = KeyboardActions(onSearch = {
@@ -251,7 +253,6 @@ internal fun Confirm(title: String, explanation: String, button: String, dismiss
 
 @Composable
 internal fun PageHeader(title: String, back: Boolean = false, action: @Composable () -> Unit = {}) {
-    val shelf = LocalShelf.current
     val short = LocalShort.current
     Row(
         Modifier.fillMaxWidth().padding(
@@ -260,7 +261,7 @@ internal fun PageHeader(title: String, back: Boolean = false, action: @Composabl
         ),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        if (back) IconAction(Icon.Back, "Back", onClick = shelf::back)
+        if (back) IconAction(Icon.Back, "Back", onClick = LocalBackMotion.current::back)
         Heading(title, Modifier.weight(1f), size = if (back) 21 else 25)
         action()
     }
@@ -279,7 +280,9 @@ internal fun Pane(
             Box(Modifier.weight(0.54f).fillMaxHeight().background(Paper)) { detail() }
         }
     } else {
-        Box(Modifier.fillMaxSize().background(Panel)) { if (selected) detail() else list() }
+        Box(Modifier.fillMaxSize().background(Panel)) {
+            if (selected && !LocalBackPreview.current) detail() else list()
+        }
     }
 }
 

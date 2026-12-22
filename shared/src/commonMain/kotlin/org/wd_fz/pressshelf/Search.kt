@@ -38,10 +38,12 @@ data class Search(
     val sourceId: String? = null,
     val period: Period = Period.Any,
     val use: Use? = null,
+    val from: String? = null,
+    val until: String? = null,
 ) {
     private val topic = related.keys.firstOrNull { it.equals(text.trim(), ignoreCase = true) }
     val suggestions get() = related[topic].orEmpty().filterNot { it in omitted }
-    val hasFilters get() = sourceId != null || period != Period.Any || use != null
+    val hasFilters get() = from != null || until != null || sourceId != null || period != Period.Any || use != null
 
     fun typing(value: String) = copy(text = value.take(256), omitted = emptySet())
 

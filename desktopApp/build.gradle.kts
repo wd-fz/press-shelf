@@ -26,9 +26,10 @@ compose.desktop {
         jvmArgs("-Djava.net.useSystemProxies=true")
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
+            appResourcesRootDir.set(layout.buildDirectory.dir("viewerResources"))
             packageName = "PressShelf"
             packageVersion = providers.gradleProperty("pressShelfVersion").get()
-            description = "Find reading material and prepare classroom handouts"
+            description = "Search, read and edit articles offline"
             vendor = "PressShelf"
             modules("java.sql", "java.naming", "jdk.crypto.ec", "jdk.unsupported", "jdk.charsets")
             if (System.getProperty("os.name").startsWith("Windows")) {
@@ -44,5 +45,17 @@ compose.desktop {
                 upgradeUuid = "dfe125ee-7174-4cdd-b788-312cf2730fad"
             }
         }
+    }
+}
+
+if (System.getProperty("os.name").startsWith("Windows")) {
+    val publisherViewer by tasks.registering(Exec::class) {
+        inputs.files(fileTree("viewer") { include("*.cs", "*.csproj") })
+        val target = layout.buildDirectory.dir("viewerResources/windows-x64/viewer")
+        outputs.dir(target)
+        commandLine("dotnet", "publish", "viewer/PressViewer.csproj", "-c", "Release", "-o", target.get().asFile.absolutePath)
+    }
+    tasks.matching { it.name == "prepareAppResources" || it.name == "createDistributable" }.configureEach {
+        dependsOn(publisherViewer)
     }
 }

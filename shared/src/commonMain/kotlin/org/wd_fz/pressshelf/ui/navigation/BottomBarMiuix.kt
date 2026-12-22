@@ -26,23 +26,19 @@ import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AppSettings
 import top.yukonga.miuix.kmp.icon.symbol.Bookmark
-import top.yukonga.miuix.kmp.icon.symbol.Document
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
-import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal enum class BottomBarDestination(val page: Page, val icon: ImageVector) {
-    Discover(Page.Discover, MiuixIcons.Symbol.HomeScreen.toImageVector()),
+    Search(Page.Discover, MiuixIcons.Symbol.HomeScreen.toImageVector()),
     Saved(Page.Saved, MiuixIcons.Symbol.Bookmark.toImageVector()),
-    Handouts(Page.Handouts, MiuixIcons.Symbol.Document.toImageVector(weight = SymbolWeights.Max)),
     Settings(Page.Settings, MiuixIcons.Symbol.AppSettings.toImageVector()),
 }
 
 internal fun Workspace.badge(page: Page): Int = if (!theme.enableNavigationBadge) 0 else when (page) {
-    Page.Saved -> saved.size
-    Page.Handouts -> drafts.size
+    Page.Saved -> documents.size
     Page.Sources -> subscriptions.size
     else -> 0
 }
@@ -83,7 +79,7 @@ internal fun BottomBarMiuix(
             backdrop = backdrop.takeIf { blur },
             defaultWindowInsetsPadding = false,
             modifier = guardedModifier.padding(horizontal = 24.dp)
-                .padding(bottom = (24.dp - inset).coerceAtLeast(0.dp)).widthIn(max = 400.dp),
+                .padding(bottom = (24.dp - inset).coerceAtLeast(8.dp)).widthIn(max = 400.dp),
         )
     } else {
         FloatingBottomBar(

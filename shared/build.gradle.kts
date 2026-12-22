@@ -87,3 +87,12 @@ tasks.register<JavaExec>("preflight") {
     args(layout.buildDirectory.file("reports/$report").get().asFile.absolutePath)
     if (all) args("--all") else if (extended) args("--extended")
 }
+
+tasks.register<JavaExec>("archiveCheck") {
+    group = "verification"
+    description = "Opt-in network audit of the live search providers and reviewed articles"
+    val test = kotlin.targets.getByName("jvm").compilations.getByName("test")
+    dependsOn("jvmTestClasses")
+    classpath = files(test.output.allOutputs, test.runtimeDependencyFiles)
+    mainClass.set("org.wd_fz.pressshelf.ArchiveCheckKt")
+}

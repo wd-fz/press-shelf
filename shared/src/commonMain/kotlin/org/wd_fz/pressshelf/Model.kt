@@ -40,8 +40,6 @@ const val DAY = 86_400_000L
 const val MAX_TEXT_BYTES = 1_048_576
 const val MAX_READING_CHARS = MAX_TEXT_BYTES * 2
 
-// Citations are the only publication data that can be saved or exported.
-// Neither the feed preview nor a body belongs to this type.
 @Serializable
 data class Citation(
     val title: String,
@@ -80,42 +78,6 @@ data class Notes(
 @Serializable
 data class SavedArticle(val citation: Citation, val notes: Notes = Notes())
 
-@Serializable
-data class Handout(
-    val id: String = newId(),
-    val title: String = "",
-    val reading: String = "",
-    val notes: Notes = Notes(),
-    val sources: List<SavedArticle> = emptyList(),
-) {
-    val heading get() = title.trim().ifEmpty { "Reading handout" }
-    // A short label distinguishes untitled drafts without changing the
-    // exported handout template or copying a headline into the lesson title.
-    val draftLabel get() = title.trim().ifEmpty {
-        val label = reading.trimStart().take(100).lineSequence().first().trim()
-            .ifEmpty { sources.firstOrNull()?.citation?.title.orEmpty() }
-            .ifEmpty { notes.introduction.trimStart().take(100).substringBefore('\n') }
-        if (label.length > 72) label.take(71).trimEnd { it.isHighSurrogate() } + "…" else label.ifBlank { heading }
-    }
-
-    val wordCount: Int get() {
-        var count = 0
-        var inWord = false
-        for (c in reading) {
-            if (c.isWhitespace()) inWord = false
-            else if (!inWord) {
-                count++
-                inWord = true
-            }
-        }
-        return count
-    }
-    fun withSource(item: SavedArticle) =
-        if (sources.any { it.citation.key == item.citation.key }) this else copy(sources = sources + item)
-}
-
-data class DraftSummary(val id: String, val heading: String, val updated: Long, val sourceCount: Int)
-
 data class Feed(val format: String, val articles: List<Article>)
 
 class UserError(message: String) : Exception(message)
@@ -124,4 +86,4 @@ internal expect fun canonicalUrl(url: String): String
 internal expect fun webLink(url: String, base: String? = null): String?
 internal expect fun utcDay(millis: Long): String
 internal expect fun validDay(text: String): Boolean
-internal expect fun readFeed(bytes: ByteArray, source: Source, base: String): Feed
+internal expect fun readFeed(bytes: ByteArray, source: Source, base: String, allowEmpty: Boolean = false): Feed
