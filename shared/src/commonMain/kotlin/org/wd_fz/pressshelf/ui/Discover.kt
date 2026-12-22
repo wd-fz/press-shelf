@@ -24,7 +24,7 @@ import org.wd_fz.pressshelf.*
 internal fun Discover() {
     val shelf = LocalShelf.current
     if (shelf.emptyLibrary) {
-        Pane(list = { Welcome() }, selected = false) { SourceList() }
+        Pane(list = { Welcome() }, selected = false) { Sources(listOnly = true) }
         return
     }
     val scroll = rememberLazyListState()

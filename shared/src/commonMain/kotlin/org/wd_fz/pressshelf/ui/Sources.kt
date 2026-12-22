@@ -2,9 +2,12 @@ package org.wd_fz.pressshelf.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -22,18 +25,80 @@ import androidx.compose.ui.unit.dp
 import org.wd_fz.pressshelf.*
 import top.yukonga.miuix.kmp.basic.Switch
 
+private class SourceFilter(val title: String, val accepts: (Source) -> Boolean)
+
+private val allFeeds = SourceFilter("All") { true }
+private val subscribed = SourceFilter("Selected") { it.enabled }
+private val sourceFilters = listOf(allFeeds, subscribed) + FeedTopic.entries.map { topic ->
+    SourceFilter(topic.label) { it.publication.topic == topic }
+}
+
 @Composable
-internal fun Sources() {
+internal fun Sources(listOnly: Boolean = false) {
     val shelf = LocalShelf.current
-    val item = shelf.sources.find { it.id == shelf.sourceId }
-    Pane(list = { SourceList() }, selected = item != null) {
-        val source = item ?: shelf.sources.firstOrNull()
-        if (source != null) key(source.id) { SourceDetail(source) }
+    var query by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf(allFeeds) }
+    val scroll = rememberLazyListState()
+    val chipScroll = rememberScrollState()
+    val visible = remember(shelf.sources, query, filter) {
+        val terms = query.trim().split(Regex("""\s+"""))
+        shelf.sources.filter { source ->
+            val p = source.publication
+            filter.accepts(source) && terms.all { term ->
+                p.name.contains(term, ignoreCase = true) || p.coverage.contains(term, ignoreCase = true) ||
+                    p.topic.label.contains(term, ignoreCase = true)
+            }
+        }
+    }
+    LaunchedEffect(query, filter) { scroll.scrollToItem(0) }
+    val selected = shelf.sources.find { it.id == shelf.sourceId }
+    val detail = when {
+        listOnly -> null
+        LocalWide.current -> selected?.takeIf { it in visible } ?: visible.firstOrNull()
+        else -> selected
+    }
+    val list: @Composable () -> Unit = {
+        SourceList(visible, detail?.id, scroll, search = {
+            Field(query, "Search sources", "Publication or topic", limit = 100, search = true) { query = it }
+        }, filters = {
+            val layout = if (LocalWide.current) Modifier else Modifier.horizontalScroll(chipScroll)
+            FlowRow(
+                Modifier.fillMaxWidth().then(layout).padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                for (option in sourceFilters) {
+                    val title = when (option) {
+                        allFeeds -> "All (${shelf.sources.size})"
+                        subscribed -> "Selected (${shelf.subscriptions.size})"
+                        else -> option.title
+                    }
+                    Choice(title, option == filter) { filter = option }
+                }
+            }
+        }, reset = {
+            query = ""
+            filter = allFeeds
+        })
+    }
+    if (listOnly) list() else Pane(list = list, selected = selected != null) {
+        if (detail != null) {
+            key(detail.id) { SourceDetail(detail) }
+        } else {
+            Empty(Icon.Sources, "Source details", "Choose a publication to see its feed and preview settings.")
+        }
     }
 }
 
 @Composable
-internal fun SourceList() {
+private fun SourceList(
+    visible: List<Source>,
+    detailId: String?,
+    scroll: LazyListState,
+    search: @Composable () -> Unit,
+    filters: @Composable () -> Unit,
+    reset: () -> Unit,
+) {
     val shelf = LocalShelf.current
     val enabled = shelf.subscriptions.size
     val actions = LocalActions.current
@@ -45,23 +110,29 @@ internal fun SourceList() {
             "Turn off private feeds first. The worksheet excludes previews, notes and drafts. It works offline.",
         "Choose destination", { worksheet = false },
     ) { shelf.worksheet(actions.saveWorksheet) }
-    if (adding) NewSource { adding = false }
+    if (adding) NewSource(onAdded = reset) { adding = false }
     Column(Modifier.fillMaxSize().background(Panel)) {
         PageHeader("Sources", back = !LocalWide.current) {
             Action("Add feed", icon = Icon.Add, kind = Kind.Secondary, compact = true, enabled = !shelf.sourcesBusy) { adding = true }
         }
-        LazyColumn(Modifier.weight(1f)) {
+        Box(Modifier.padding(horizontal = 20.dp)) { search() }
+        Gap(10)
+        LazyColumn(Modifier.weight(1f), state = scroll) {
             item {
-                Helper(
-                    "Select publications to search on this device. Open a source to check its status and preview permissions.",
-                    Modifier.padding(horizontal = 20.dp)
-                )
-                Gap(14)
+                filters()
+                Gap(12)
                 Rule()
             }
-            items(shelf.sources, key = { it.id }) { source ->
-                val current = shelf.page == Page.Sources && LocalWide.current &&
-                    (shelf.sourceId ?: shelf.sources.first().id) == source.id
+            if (visible.isEmpty()) {
+                item {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Helper("No matching sources. Try another topic or publication.")
+                        Action("Show all sources", kind = Kind.Secondary, compact = true, onClick = reset)
+                    }
+                }
+            }
+            items(visible, key = { it.id }) { source ->
+                val current = detailId == source.id
                 Row(
                     Modifier.fillMaxWidth().background(if (current) Paper else Panel)
                         .clickable {
@@ -130,10 +201,15 @@ private fun SourceMark(source: Source) {
     val dark = Panel.luminance() < 0.5f
     val (letters, color) = when (source.id) {
         "explores" -> "SN" to if (dark) Color(0xFF99CDFF) else Color(0xFF32618B)
-        "smart-news", "travel" -> "S" to if (dark) Color(0xFFFFB78D) else Color(0xFFA75526)
+        "smart-news", "travel", "smithsonian-history" -> "S" to if (dark) Color(0xFFFFB78D) else Color(0xFFA75526)
         "education", "environment", "arts" -> "TC" to if (dark) Color(0xFFFAB0CE) else Color(0xFF884C62)
         "knowable" -> "K" to Accent
-        else -> source.publication.name.first().uppercase() to Muted
+        else -> {
+            val publication = source.publication
+            val initials = publication.name.substringBefore(" · ").split(" ").take(2)
+                .joinToString("") { it.take(1) }.uppercase()
+            initials to if (source.custom) Muted else Accent
+        }
     }
     Box(
         Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = 0.11f)),
@@ -236,12 +312,15 @@ private fun SourceDetail(source: Source) {
 }
 
 @Composable
-private fun NewSource(dismiss: () -> Unit) {
+private fun NewSource(onAdded: () -> Unit, dismiss: () -> Unit) {
     val shelf = LocalShelf.current
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
     Modal("Add a feed", dismiss, "Add feed", name.isNotBlank() && url.isNotBlank(), {
-        shelf.addSource(name, url, dismiss)
+        shelf.addSource(name, url) {
+            onAdded()
+            dismiss()
+        }
     }) {
         Field(name, "Publication name", "School magazine", limit = 100) { name = it }
         Field(url, "RSS or Atom URL", "https://example.org/feed") { url = it }

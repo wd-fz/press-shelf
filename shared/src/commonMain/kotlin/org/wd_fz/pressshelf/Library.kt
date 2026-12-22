@@ -118,7 +118,8 @@ class Library private constructor(private val db: SQLiteConnection) : AutoClosea
                 FROM sources s LEFT JOIN articles a ON s.id=a.source GROUP BY s.id ORDER BY s.rowid"""
         ) {
             Source(
-                Publication(getText(0), getText(1), getText(2), getText(3)), getBoolean(4), getBoolean(5),
+                publicationsById[getText(0)] ?: Publication(getText(0), getText(1), getText(2), getText(3)),
+                getBoolean(4), getBoolean(5),
                 textOrNull(6), textOrNull(7), textOrNull(8), textOrNull(9),
                 if (isNull(10)) null else getLong(10), textOrNull(11), getInt(12), textOrNull(13),
             )
@@ -148,7 +149,7 @@ class Library private constructor(private val db: SQLiteConnection) : AutoClosea
     }
 
     suspend fun removeSource(id: String) = withContext(io) {
-        if (publications.none { it.id == id }) execute("DELETE FROM sources WHERE id=?", id)
+        if (id !in publicationsById) execute("DELETE FROM sources WHERE id=?", id)
     }
 
     suspend fun clearCache(id: String) = withContext(io) {

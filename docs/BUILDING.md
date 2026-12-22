@@ -27,6 +27,8 @@ The [build workflow](../.github/workflows/packages.yml) packages both targets on
 
 The **pilot** is a non-debuggable build signed with the build machine's Android debug key. A fresh hosted runner may have a different signing key. The separate pilot package keeps test data apart from debug and production installations. [Android signing instructions](https://developer.android.com/studio/publish/app-signing) · [Windows SignTool](https://learn.microsoft.com/windows/win32/seccrypto/signtool)
 
+The production application ID is `org.wd_fz.pressshelf`. The launcher is `org.wd_fz.pressshelf.MainActivity`. Android treats the former `org.pressshelf` application ID as a separate installation, even with the same signing certificate.
+
 ## Prepare a stable release
 
 1. Set `pressShelfVersion` in `gradle.properties` for both installers. Increase `pressShelfVersionCode` and add `docs/releases/v<version>.md`. Update the download instructions.
@@ -77,6 +79,8 @@ Teachers can use **Settings → Sources → Save pilot worksheet** with no devel
 For an automated connectivity sample on a development machine, run `./gradlew :shared:preflight`. This explicitly requests the four primary feeds, checks up to two original article links per feed and refreshes the feeds a second time. It runs in memory and writes `shared/build/reports/preflight.md`. The Markdown report contains links, headlines and status information. It stores no article page text. Check the results by hand for classroom suitability. The app does not run this command at startup.
 
 To check the two supplemental subscriptions alongside the four primary feeds, run `./gradlew :shared:preflight -PextendedFeeds=true`. The six-feed check writes `shared/build/reports/preflight-extended.md`. Both reports preserve the same 15 topics in the same order.
+
+For the [complete subscription directory](FEEDS.md), run `./gradlew :shared:preflight -PallFeeds=true`. This checks every built-in feed in a temporary library and writes `shared/build/reports/preflight-all.md`. Your own subscriptions are unaffected.
 
 ## Network and file problems
 

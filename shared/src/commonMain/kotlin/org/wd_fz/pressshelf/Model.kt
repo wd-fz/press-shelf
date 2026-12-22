@@ -14,44 +14,8 @@ data class Publication(
     val name: String,
     val url: String,
     val coverage: String,
+    val topic: FeedTopic = FeedTopic.Custom,
 )
-
-internal val primaryPublications = listOf(
-    Publication(
-        "explores", "Science News Explores", "https://www.snexplores.org/feed",
-        "STEM, wildlife and the environment for younger readers",
-    ),
-    Publication(
-        "smart-news", "Smithsonian Magazine · Smart News", "https://www.smithsonianmag.com/rss/smart-news/",
-        "History, cultural heritage, archaeology and science",
-    ),
-    Publication(
-        "education", "The Conversation · Education", "https://theconversation.com/us/education/articles.atom",
-        "School life, learning and society in the US",
-    ),
-    Publication(
-        "environment", "The Conversation · Environment", "https://theconversation.com/us/environment/articles.atom",
-        "Environmental research and life on a changing planet",
-    ),
-)
-
-internal val supplementalPublications = listOf(
-    Publication(
-        "travel", "Smithsonian Magazine · Travel", "https://www.smithsonianmag.com/rss/travel/",
-        "Optional journeys, local food and places to visit",
-    ),
-    Publication(
-        "arts", "The Conversation · Arts & Culture", "https://theconversation.com/us/arts/articles.atom",
-        "Optional music, arts and cultural life in the US",
-    ),
-)
-
-val publications = primaryPublications + listOf(
-    Publication(
-        "knowable", "Knowable Magazine", "https://knowablemagazine.org/rss",
-        "Optional advanced science reading",
-    ),
-) + supplementalPublications
 
 data class Source(
     val publication: Publication,
@@ -67,7 +31,7 @@ data class Source(
     val newest: String? = null,
 ) {
     val id get() = publication.id
-    val custom get() = publications.none { it.id == id }
+    val custom get() = id !in publicationsById
     fun stale(now: Long) = lastSuccess != null &&
         (lastSuccess < now - 30 * DAY || (newest != null && newest < utcDay(now - 30 * DAY)))
 }

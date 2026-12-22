@@ -84,6 +84,13 @@ internal actual fun validDay(text: String): Boolean = try {
     false
 }
 
+// RSS permits RFC 822 zone names. The JDK RFC 1123 parser only handles GMT and numeric offsets.
+private val rssZones = mapOf(
+    "UT" to "+0000", "UTC" to "+0000",
+    "EST" to "-0500", "EDT" to "-0400", "CST" to "-0600", "CDT" to "-0500",
+    "MST" to "-0700", "MDT" to "-0600", "PST" to "-0800", "PDT" to "-0700",
+)
+
 internal fun parseDay(raw: String): String? {
     val text = raw.trim()
     if (text.isEmpty()) return null
@@ -94,7 +101,9 @@ internal fun parseDay(raw: String): String? {
         // RSS uses RFC 822/1123 instead of Atom's ISO timestamp.
     }
     return try {
-        ZonedDateTime.parse(text, DateTimeFormatter.RFC_1123_DATE_TIME)
+        val zone = text.substringAfterLast(' ')
+        val normalized = rssZones[zone]?.let { text.removeSuffix(zone) + it } ?: text
+        ZonedDateTime.parse(normalized, DateTimeFormatter.RFC_1123_DATE_TIME)
             .withZoneSameInstant(ZoneOffset.UTC).toLocalDate().toString()
     } catch (_: DateTimeParseException) {
         null

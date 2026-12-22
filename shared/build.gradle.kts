@@ -78,7 +78,12 @@ tasks.register<JavaExec>("preflight") {
     classpath = files(test.output.allOutputs, test.runtimeDependencyFiles)
     mainClass.set("org.wd_fz.pressshelf.PreflightKt")
     val extended = providers.gradleProperty("extendedFeeds").orNull == "true"
-    val report = if (extended) "preflight-extended.md" else "preflight.md"
+    val all = providers.gradleProperty("allFeeds").orNull == "true"
+    val report = when {
+        all -> "preflight-all.md"
+        extended -> "preflight-extended.md"
+        else -> "preflight.md"
+    }
     args(layout.buildDirectory.file("reports/$report").get().asFile.absolutePath)
-    if (extended) args("--extended")
+    if (all) args("--all") else if (extended) args("--extended")
 }

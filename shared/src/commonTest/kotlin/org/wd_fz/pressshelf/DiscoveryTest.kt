@@ -17,6 +17,31 @@ import kotlin.test.assertTrue
 
 class DiscoveryTest {
     @Test
+    fun rssNamedZonesKeepTheCorrectUtcDate() {
+        fun published(time: String) = sample.parse(
+            rss.replace("10:30:00 +0000", time)
+        ).articles.first().citation.published
+        assertEquals("2026-03-15", published("19:30:00 EST"))
+        assertEquals("2026-03-14", published("19:30:00 EDT"))
+        assertEquals("2026-03-14", published("19:30:00 UTC"))
+        assertNull(published("19:30:00 UNKNOWN"))
+    }
+
+    @Test
+    fun builtInFeedsAreDistinctOptInAndCategorized() = runTest {
+        assertEquals(publications.size, publications.map { it.id }.toSet().size)
+        assertEquals(publications.size, publications.map { canonicalUrl(it.url) }.toSet().size)
+        assertTrue(publications.all { it.url.startsWith("https://") && it.coverage.isNotBlank() })
+        assertEquals(FeedTopic.entries.toSet() - FeedTopic.Custom, publications.map { it.topic }.toSet())
+        Library.open(":memory:").use { db ->
+            assertEquals(publications, db.sources().map { it.publication })
+            assertTrue(db.sources().none { it.enabled || it.previewAllowed || it.custom })
+            db.addSource("Campus radio", "https://example.org/radio.xml")
+            assertEquals(FeedTopic.Custom, db.sources().single { it.custom }.publication.topic)
+        }
+    }
+
+    @Test
     fun metadataOnlyByDefaultAndInertSummariesOnRequest() {
         val feed = sample.parse(rss)
         assertEquals("RSS", feed.format)

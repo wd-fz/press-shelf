@@ -208,6 +208,38 @@ class WorkflowTest {
         }
 
     @Test
+    fun phoneCanFilterAndSubscribeWithoutDownloading() =
+        runDesktopComposeUiTest(width = 360, height = 720) {
+            Table().use { table ->
+                val shelf = table.shelf
+                setContent { PressShelf(shelf, table.actions, desktop = false) }
+                waitUntil(timeoutMillis = 10_000) { shelf.ready }
+                onNodeWithText("Choose sources").performClick()
+                onNodeWithText("English").performClick()
+                onNodeWithContentDescription("Search sources").performTextInput("BBC listening")
+                val name = "BBC · 6 Minute English"
+                onNodeWithText(name).assertIsDisplayed()
+                onNodeWithText("BBC Sport").assertDoesNotExist()
+                onNodeWithContentDescription("Subscribe to $name").performClick()
+                waitUntil(timeoutMillis = 10_000) { shelf.subscriptions.singleOrNull()?.id == "bbc-english" }
+                onNodeWithText(name).performClick()
+                onNodeWithText("Source details").assertIsDisplayed()
+                onNodeWithContentDescription("Back").performClick()
+                onNodeWithContentDescription("Search sources").assertTextContains("BBC listening")
+                onNodeWithContentDescription("Clear search").performClick()
+                onNodeWithText("Selected (1)").performClick()
+                onNodeWithText(name).assertIsDisplayed()
+                onNodeWithContentDescription("Search sources").performTextInput("no match")
+                onNodeWithText("Show all sources").performClick()
+                onNodeWithText("Science News Explores").assertIsDisplayed()
+                runOnIdle {
+                    assertTrue(shelf.results.isEmpty())
+                    assertTrue(shelf.sources.all { it.lastSuccess == null && !it.previewAllowed })
+                }
+            }
+        }
+
+    @Test
     fun selectableSourcesProduceAnOfflineWorksheetOnlyOnRequest() =
         runDesktopComposeUiTest(width = 1230, height = 820) {
             Table().use { table ->

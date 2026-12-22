@@ -15,7 +15,11 @@ fun main(args: Array<String>) = runBlocking {
     report.parentFile.mkdirs()
     val lines = mutableListOf("# PressShelf preflight", "", "UTC ${Instant.now()}", "")
     Library.open(":memory:").use { db ->
-        val feeds = if ("--extended" in args) primaryPublications + supplementalPublications else primaryPublications
+        val feeds = when {
+            "--all" in args -> publications
+            "--extended" in args -> primaryPublications + supplementalPublications
+            else -> primaryPublications
+        }
         feeds.forEach { db.enable(it.id, true) }
         Refresh().use { refresh ->
             refresh.run(db)
