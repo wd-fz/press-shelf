@@ -207,7 +207,7 @@ internal fun Editor() {
             }
             Choice("Move up", false) { move(-1) }
             Choice("Move down", false) { move(1) }
-            Choice("Restore original", false) { modal = "restore" }
+            if (doc.hasOriginal) Choice("Restore original", false) { modal = "restore" }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {

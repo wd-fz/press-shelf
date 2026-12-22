@@ -100,7 +100,19 @@ data class Document(
 ) {
     val id get() = content.id
     val changed get() = content.original != revision
+    val hasOriginal get() = content.original.blocks.any { it.text.isNotBlank() }
     fun original() = copy(revision = content.original)
+
+    // First drafts typed or pasted into a blank editor have no imported source.
+    // Older 2.0 files may also have an empty original. Keep their first usable copy.
+    internal fun withOriginal(): Document =
+        if (content.permission == Permission.Personal && !hasOriginal && revision.blocks.any { it.text.isNotBlank() })
+            copy(content = content.copy(original = revision))
+        else this
+
+    internal fun withBookmark(item: SavedArticle?) = if (item == null) this
+        else copy(notes = item.notes.text, collection = item.collection, tags = item.tags)
+
     fun validate() {
         val c = content.citation
         if (!content.reusable || (!content.editable && changed))

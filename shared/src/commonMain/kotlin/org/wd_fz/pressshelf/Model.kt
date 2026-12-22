@@ -73,10 +73,17 @@ data class Notes(
     val introduction: String = "",
     val vocabulary: String = "",
     val questions: String = "",
-)
+) {
+    val text get() = listOf(introduction, vocabulary, questions).filter(String::isNotBlank).joinToString("\n")
+}
 
 @Serializable
-data class SavedArticle(val citation: Citation, val notes: Notes = Notes())
+data class SavedArticle(
+    val citation: Citation,
+    val notes: Notes = Notes(),
+    val tags: String = "",
+    val collection: String = "",
+)
 
 data class Feed(val format: String, val articles: List<Article>)
 
@@ -84,6 +91,7 @@ class UserError(message: String) : Exception(message)
 
 internal expect fun canonicalUrl(url: String): String
 internal expect fun webLink(url: String, base: String? = null): String?
+internal expect fun localDateTime(millis: Long): String
 internal expect fun utcDay(millis: Long): String
 internal expect fun validDay(text: String): Boolean
 internal expect fun readFeed(bytes: ByteArray, source: Source, base: String, allowEmpty: Boolean = false): Feed

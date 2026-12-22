@@ -123,8 +123,9 @@ class ArticleActivityTest {
             input.delete()
         }
         compose.onNodeWithContentDescription("Save article").performClick()
+        compose.waitUntil(timeoutMillis = 30_000) { shelf.current?.hasOriginal == true && !shelf.dirty && shelf.documents.any { it.id == id } }
         val draft = compose.runOnIdle { checkNotNull(shelf.current) }
-        compose.waitUntil(timeoutMillis = 30_000) { !shelf.dirty && shelf.documents.any { it.id == draft.id } }
+        assertEquals(draft.revision, draft.content.original)
         compose.activityRule.scenario.recreate()
         compose.onNodeWithText("Export DOCX").assertIsDisplayed()
         val path = File(activity.noBackupFilesDir, "library.db").absolutePath

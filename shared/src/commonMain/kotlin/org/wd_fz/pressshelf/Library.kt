@@ -296,9 +296,10 @@ class Library private constructor(private val db: SQLiteConnection) : AutoClosea
         if (c.title.isBlank() || c.publisher.isBlank()) throw UserError("Enter a title and publisher.")
         if (webLink(c.url) == null) throw UserError("Enter a full HTTP or HTTPS article link.")
         if (!c.published.isNullOrBlank() && !validDay(c.published)) throw UserError("Use a date like 2026-03-14.")
-        val action = if (updateNotes) "DO UPDATE SET data=excluded.data,updated=excluded.updated" else "DO NOTHING"
+        // A new rowid also breaks ties when two saves fall in the same millisecond.
+        val action = if (updateNotes) "REPLACE" else "IGNORE"
         execute(
-            "INSERT INTO saved(canonical,data,updated) VALUES(?,?,?) ON CONFLICT(canonical) $action",
+            "INSERT OR $action INTO saved(canonical,data,updated) VALUES(?,?,?)",
             c.key, json.encodeToString(item), nowMillis()
         )
     }
@@ -332,9 +333,23 @@ class Library private constructor(private val db: SQLiteConnection) : AutoClosea
     }
 
     suspend fun saveDocument(document: Document) = withContext(io) { store(document) }
+
+    // Save the authorized text and transfer link annotations in one transaction.
+    // A failed import must leave the bookmark intact.
+    internal suspend fun importArticle(document: Document) = withContext(io) {
+        transaction {
+            val bookmark = query("SELECT data FROM saved WHERE canonical=?", document.id) {
+                json.decodeFromString<SavedArticle>(getText(0))
+            }.singleOrNull()
+            store(document.withBookmark(bookmark))
+            if (bookmark != null) execute("DELETE FROM saved WHERE canonical=?", document.id)
+        }
+    }
     suspend fun deleteDocument(id: String) = withContext(io) { execute("DELETE FROM documents WHERE id=?", id) }
     suspend fun documents() = withContext(io) {
-        query("SELECT data FROM documents ORDER BY updated DESC,rowid DESC") { json.decodeFromString<Document>(getText(0)) }
+        query("SELECT data FROM documents ORDER BY updated DESC,rowid DESC") {
+            json.decodeFromString<Document>(getText(0)).withOriginal()
+        }
     }
 
     suspend fun backup(): ByteArray = withContext(io) {
@@ -357,7 +372,8 @@ class Library private constructor(private val db: SQLiteConnection) : AutoClosea
                     added++
                 }
             }
-            for (item in backup.bookmarks) {
+            // SQLite sorts most recent first. Replay older links before newer ones.
+            for (item in backup.bookmarks.distinctBy { it.citation.key }.asReversed()) {
                 val c = item.citation
                 if (webLink(c.url) == null || c.title.isBlank()) throw UserError("Invalid bookmark.")
                 execute("INSERT OR IGNORE INTO saved VALUES(?,?,?)", c.key, json.encodeToString(item), nowMillis())
