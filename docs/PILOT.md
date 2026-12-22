@@ -14,7 +14,7 @@ Use this checklist on the school network before selecting any default subscripti
 ## 1. Install and check access
 
 - [ ] On a Windows 10 or 11 x64 computer without development tools or Java, run the MSI and open **PressShelf** from Start.
-- [ ] On a physical Android device with Android 8.0 or later, install **PressShelf Pilot** if permitted. Follow the [installation notes](../README.md#install-a-pilot-build).
+- [ ] On a physical Android device with Android 8.0 or later, install **PressShelf** if permitted. Follow the [installation notes](../README.md#install-pressshelf).
 - [ ] On each target, confirm the interface, error messages and handout headings are in English with a non-English system language. The native file picker may use the system language.
 - [ ] Start with an empty library. Make sure there are no selected feeds or articles. Confirm **New handout** is available.
 - [ ] In **Settings → Sources**, select Science News Explores, Smart News and both The Conversation topics. Leave the three optional feeds off for the baseline. Choose **Refresh sources** twice. Compare counts and investigate duplicates or any publisher update.

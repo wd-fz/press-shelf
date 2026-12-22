@@ -17,7 +17,7 @@ Clone the repository and run commands from its root. On Windows use `.\gradlew.b
 | --- | --- | --- |
 | Run the desktop app | `./gradlew :desktopApp:run` | Opens a desktop window |
 | Bundle a desktop runtime | `./gradlew :desktopApp:createDistributable` | `desktopApp/build/compose/binaries/main/app/` |
-| Build the Windows x64 installer | `.\gradlew.bat :desktopApp:packageMsi` | `desktopApp\build\compose\binaries\main\msi\PressShelf-1.0.0.msi` |
+| Build the Windows x64 installer | `.\gradlew.bat :desktopApp:packageMsi` | `desktopApp\build\compose\binaries\main\msi\PressShelf-1.1.0.msi` |
 | Build the Android pilot | `./gradlew :androidApp:assemblePilot` | `androidApp/build/outputs/apk/pilot/androidApp-pilot.apk` |
 | Install the pilot on a connected test device | `./gradlew :androidApp:installPilot` | `org.pressshelf.pilot` |
 | Install a debug build | `./gradlew :androidApp:installDebug` | `org.pressshelf.debug` |
@@ -25,7 +25,14 @@ Clone the repository and run commands from its root. On Windows use `.\gradlew.b
 
 The [build workflow](../.github/workflows/packages.yml) packages both targets on push or manual dispatch. It runs the desktop tests, checks synthetic DOCX files, installs the MSI and checks for a responsive application window with system Java removed from the process search path. The Android job checks the signing certificate and native library alignment, launches the pilot and runs device tests in an emulator.
 
-The **pilot** is a non-debuggable build signed with the build machine's Android debug key. A fresh hosted runner may have a different signing key. The separate pilot package keeps test data apart from debug and production installations. For a production build, set an increasing version code and use the publisher's controlled signing identity. Keep all private keys and passwords outside the repository. [Android signing instructions](https://developer.android.com/studio/publish/app-signing) · [Windows SignTool](https://learn.microsoft.com/windows/win32/seccrypto/signtool)
+The **pilot** is a non-debuggable build signed with the build machine's Android debug key. A fresh hosted runner may have a different signing key. The separate pilot package keeps test data apart from debug and production installations. [Android signing instructions](https://developer.android.com/studio/publish/app-signing) · [Windows SignTool](https://learn.microsoft.com/windows/win32/seccrypto/signtool)
+
+## Prepare a stable release
+
+1. Set `pressShelfVersion` in `gradle.properties` for both installers. Increase `pressShelfVersionCode` and add `docs/releases/v<version>.md`. Update the download instructions.
+2. Restrict the GitHub environment `android-release` to the `main` branch. Store the signing identity in its secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Keep the original key backed up securely for future updates.
+3. Run **Build PressShelf** on `main` with **Sign the Android release and stage a GitHub draft from main** selected, or use a merge commit title starting with `Prepare release v`. Only one run is needed. The runner signs the unsigned production APK separately from Gradle, verifies the signature and alignment, then installs and opens the exact signed file on Android 16.
+4. After the Windows, Android and cross-platform document checks pass, review the draft, its target commit, checksums and signing certificate before publishing. The Windows MSI is unsigned.
 
 ## Reproduce the checks
 
