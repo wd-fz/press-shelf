@@ -6,10 +6,10 @@ plugins {
 }
 
 android {
-    namespace = "org.pressshelf"
+    namespace = "org.wd_fz.pressshelf"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
-        applicationId = "org.pressshelf"
+        applicationId = "org.wd_fz.pressshelf"
         minSdk = 26
         targetSdk = 36
         versionCode = providers.gradleProperty("pressShelfVersionCode").get().toInt()

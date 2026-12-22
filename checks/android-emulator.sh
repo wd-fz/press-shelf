@@ -35,13 +35,13 @@ for scale in window_animation_scale transition_animation_scale animator_duration
 done
 adb -e shell input keyevent 82
 if [[ $# == 1 ]]; then
-    package=org.pressshelf
+    package=org.wd_fz.pressshelf
     adb -e install "$1"
 else
-    package=org.pressshelf.pilot
+    package=org.wd_fz.pressshelf.pilot
     adb -e install androidApp/build/outputs/apk/pilot/*.apk
 fi
-adb -e shell am start -W -n "$package/org.pressshelf.MainActivity"
+adb -e shell am start -W -n "$package/org.wd_fz.pressshelf.MainActivity"
 for attempt in {1..10}; do
     adb -e shell uiautomator dump /sdcard/start.xml >/dev/null || true
     if adb -e exec-out cat /sdcard/start.xml | grep 'Choose sources' | grep 'New handout' >/dev/null; then

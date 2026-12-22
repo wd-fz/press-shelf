@@ -19,8 +19,8 @@ Clone the repository and run commands from its root. On Windows use `.\gradlew.b
 | Bundle a desktop runtime | `./gradlew :desktopApp:createDistributable` | `desktopApp/build/compose/binaries/main/app/` |
 | Build the Windows x64 installer | `.\gradlew.bat :desktopApp:packageMsi` | `desktopApp\build\compose\binaries\main\msi\PressShelf-1.1.0.msi` |
 | Build the Android pilot | `./gradlew :androidApp:assemblePilot` | `androidApp/build/outputs/apk/pilot/androidApp-pilot.apk` |
-| Install the pilot on a connected test device | `./gradlew :androidApp:installPilot` | `org.pressshelf.pilot` |
-| Install a debug build | `./gradlew :androidApp:installDebug` | `org.pressshelf.debug` |
+| Install the pilot on a connected test device | `./gradlew :androidApp:installPilot` | `org.wd_fz.pressshelf.pilot` |
+| Install a debug build | `./gradlew :androidApp:installDebug` | `org.wd_fz.pressshelf.debug` |
 | Build an unsigned production variant | `./gradlew :androidApp:assembleRelease` | `androidApp/build/outputs/apk/release/` |
 
 The [build workflow](../.github/workflows/packages.yml) packages both targets on push or manual dispatch. It runs the desktop tests, checks synthetic DOCX files, installs the MSI and checks for a responsive application window with system Java removed from the process search path. The Android job checks the signing certificate and native library alignment, launches the pilot and runs device tests in an emulator.

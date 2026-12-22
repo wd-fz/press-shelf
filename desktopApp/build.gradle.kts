@@ -22,7 +22,7 @@ dependencies {
 
 compose.desktop {
     application {
-        mainClass = "org.pressshelf.MainKt"
+        mainClass = "org.wd_fz.pressshelf.MainKt"
         jvmArgs("-Djava.net.useSystemProxies=true")
         nativeDistributions {
             targetFormats(TargetFormat.Msi)

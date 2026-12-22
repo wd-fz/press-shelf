@@ -106,7 +106,7 @@ jobs:
           version=$(sed -n 's/^pressShelfVersion=//p' gradle.properties)
           code=$(sed -n 's/^pressShelfVersionCode=//p' gradle.properties)
           "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging androidApp/build/outputs/apk/release/*.apk > "$RUNNER_TEMP/badging"
-          grep -F "package: name='org.pressshelf' versionCode='$code' versionName='$version'" "$RUNNER_TEMP/badging"
+          grep -F "package: name='org.wd_fz.pressshelf' versionCode='$code' versionName='$version'" "$RUNNER_TEMP/badging"
       - name: Check pilot signature and alignment
         run: |
           tools="$ANDROID_HOME/build-tools/37.0.0"
@@ -170,7 +170,7 @@ jobs:
           tools="$ANDROID_HOME/build-tools/37.0.0"
           apk=unsigned/androidApp-release-unsigned.apk
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
-          grep "^package: name='org.pressshelf' " "$RUNNER_TEMP/badging"
+          grep -F "package: name='org.wd_fz.pressshelf' " "$RUNNER_TEMP/badging"
           if grep -q '^application-debuggable' "$RUNNER_TEMP/badging"; then exit 1; fi
           "$tools/zipalign" -c -P 16 4 "$apk"
       - name: Sign the production APK
