@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -45,8 +46,8 @@ internal fun SourceList() {
         "Choose destination", { worksheet = false },
     ) { shelf.worksheet(actions.saveWorksheet) }
     if (adding) NewSource { adding = false }
-    Column(Modifier.fillMaxSize().background(White)) {
-        PageHeader("Sources") {
+    Column(Modifier.fillMaxSize().background(Panel)) {
+        PageHeader("Sources", back = !LocalWide.current) {
             Action("Add feed", icon = Icon.Add, kind = Kind.Secondary, compact = true, enabled = !shelf.sourcesBusy) { adding = true }
         }
         LazyColumn(Modifier.weight(1f)) {
@@ -62,7 +63,7 @@ internal fun SourceList() {
                 val current = shelf.page == Page.Sources && LocalWide.current &&
                     (shelf.sourceId ?: shelf.sources.first().id) == source.id
                 Row(
-                    Modifier.fillMaxWidth().background(if (current) Paper else White)
+                    Modifier.fillMaxWidth().background(if (current) Paper else Panel)
                         .clickable {
                             if (shelf.page != Page.Sources) shelf.navigate(Page.Sources)
                             shelf.sourceId = source.id
@@ -76,9 +77,9 @@ internal fun SourceList() {
                         Label(source.publication.name, weight = FontWeight.SemiBold)
                         Helper(source.publication.coverage)
                         when {
-                            source.error != null -> Label("Unavailable · ${source.count} cached", color = Rust, size = 13)
-                            source.stale(nowMillis()) -> Label("Stale · ${source.count} cached", color = Rust, size = 13)
-                            source.lastSuccess != null -> Label("${source.count} cached · ${source.format}", color = Teal, size = 13)
+                            source.error != null -> Label("Unavailable · ${source.count} cached", color = DangerText, size = 13)
+                            source.stale(nowMillis()) -> Label("Stale · ${source.count} cached", color = DangerText, size = 13)
+                            source.lastSuccess != null -> Label("${source.count} cached · ${source.format}", color = Accent, size = 13)
                         }
                     }
                     SubscriptionSwitch(source)
@@ -126,11 +127,12 @@ internal fun RefreshButton(modifier: Modifier = Modifier, compact: Boolean = fal
 
 @Composable
 private fun SourceMark(source: Source) {
+    val dark = Panel.luminance() < 0.5f
     val (letters, color) = when (source.id) {
-        "explores" -> "SN" to Color(0xFF32618B)
-        "smart-news", "travel" -> "S" to Color(0xFFA75526)
-        "education", "environment", "arts" -> "TC" to Color(0xFF884C62)
-        "knowable" -> "K" to Teal
+        "explores" -> "SN" to if (dark) Color(0xFF99CDFF) else Color(0xFF32618B)
+        "smart-news", "travel" -> "S" to if (dark) Color(0xFFFFB78D) else Color(0xFFA75526)
+        "education", "environment", "arts" -> "TC" to if (dark) Color(0xFFFAB0CE) else Color(0xFF884C62)
+        "knowable" -> "K" to Accent
         else -> source.publication.name.first().uppercase() to Muted
     }
     Box(
@@ -197,17 +199,17 @@ private fun SourceDetail(source: Source) {
                 source.stale(nowMillis()) -> "Stale. The last refresh or newest article is over 30 days old."
                 else -> "Up to date"
             }
-            Label(state, color = if (source.error != null || source.stale(nowMillis())) Rust else Ink)
+            Label(state, color = if (source.error != null || source.stale(nowMillis())) DangerText else Ink)
             if (source.lastSuccess != null) {
                 Helper("${source.format} · ${source.count} cached · Newest ${source.newest ?: "unknown"}\nLast success ${utcDay(source.lastSuccess)} UTC")
             }
             SelectionContainer {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Helper("Feed URL")
-                    Label(source.publication.url, color = Teal, size = 14)
+                    Label(source.publication.url, color = Accent, size = 14)
                     if (source.finalUrl != null && source.finalUrl != source.publication.url) {
                         Helper("Final URL")
-                        Label(source.finalUrl, color = Teal, size = 14)
+                        Label(source.finalUrl, color = Accent, size = 14)
                     }
                 }
             }

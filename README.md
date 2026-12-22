@@ -4,9 +4,9 @@ PressShelf helps high school English teachers find articles by topic, save citat
 
 **Pilot build · Windows x64 and Android 8 or later.** [Download a build](https://github.com/wd-fz/press-shelf/actions/workflows/packages.yml) · [Build from source](docs/BUILDING.md) · [Test results](docs/VALIDATION.md) · [Classroom checklist](docs/PILOT.md)
 
-![PressShelf desktop on first launch, with New handout, Discover, Saved articles, Handouts and Sources. All seven subscriptions start off.](docs/images/desktop.png)
+![PressShelf desktop on first launch with Settings in the sidebar and all seven subscriptions off.](docs/images/desktop-home.png)
 
-[See the Android welcome screen](docs/images/android.png)
+[See the Android welcome screen](docs/images/android-home.png)
 
 ## Install a pilot build
 
@@ -21,9 +21,17 @@ The MSI is unsigned. The pilot APK uses a test signing key and its own applicati
 
 For verification, compare each extracted file's SHA-256 digest with the value in the corresponding build job. On Windows use `Get-FileHash .\PressShelf-1.0.0.msi -Algorithm SHA256` in PowerShell.
 
+## Settings and appearance
+
+[Settings on Android](docs/images/settings.png) · [Draggable iOS-style bar](docs/images/navigation-ios.png) · [Miuix theme screen in dark mode](docs/images/miuix-theme.png)
+
+Open **Settings → Theme**. On a phone, **Settings** is the fourth tab in the floating navigation bar. On desktop it is in the sidebar. Choose **Light**, **Dark** or **Follow system**. Turn on **Enable Monet** to pick a key color, palette style and color specification. The previews follow your choices. **Pure black background** applies in dark Monet mode. The default seed uses the Android system accent on Android 12 and later and PressShelf teal on other devices.
+
+**Page Scale** adjusts the entire interface from 80% to 110%. Under **Navigation**, choose **Default** for the glass bar or **iOS** for a draggable selection pill. You can also change badges, gestures and the number of lines shown for permitted article previews. These choices stay on this device. Your exported documents keep their original formatting.
+
 ## Find a reading
 
-1. Open **Sources**, switch on the publications you want and choose **Refresh sources**. All subscriptions start off. No articles are bundled.
+1. Open **Settings → Sources** or use **Choose sources** on the welcome screen. Switch on the publications you want and choose **Refresh sources**. All subscriptions start off. No articles are bundled.
 2. In **Discover**, enter a topic or choose **Textbook units**. For example, try **Cultural Heritage**. Remove a related term with its ×. On a phone, swipe the suggestions sideways to see more.
 3. Use **Filters** to narrow results by publication, date or available use. Open an article to inspect its credit, link and any publisher notice. **Open original** sends the link to your default browser.
 4. Choose **Save article**. In **Saved articles** (**Saved** on a phone), add your own introduction, vocabulary and discussion questions. To save a link you already know, choose **Add citation** and enter its title, publisher and web address.
@@ -64,3 +72,9 @@ For the broadest topic coverage in the [discovery sample](docs/VALIDATION.md#dis
 ## Classroom pilot
 
 After refreshing, scroll to the end of **Sources** and choose **Save pilot worksheet**. It writes an offline TXT checklist with current feed status, sample links and the first five results for each of 15 queries. Review articles on your intended network and devices before classroom use. See the [pilot guide](docs/PILOT.md), [verification record](docs/VALIDATION.md) and [development plan](docs/PLAN.md).
+
+## License
+
+PressShelf is licensed under the [GNU Affero General Public License version 3](LICENSE) (AGPL-3.0-only).
+
+The [Miuix](https://compose-miuix-ui.github.io/miuix/) settings and navigation include code adapted from [KernelSU Manager](https://github.com/tiann/KernelSU/tree/dc48a9d7b929957d5d0204390aaa1d4f6e37f8e6/manager/app/src/main/java/me/weishu/kernelsu/ui). That code retains its [GPLv3](shared/src/commonMain/resources/licenses/KernelSU-GPL-3.0.txt) license. The two licenses permit this combination under section 13. The AGPLv3 network interaction requirement applies to the combination. See the [component credits and changes](shared/src/commonMain/resources/licenses/KernelSU.txt) for details, including the [Apache 2.0](shared/src/commonMain/resources/licenses/Apache-2.0.txt) glass effects.

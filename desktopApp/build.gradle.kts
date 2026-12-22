@@ -12,11 +12,12 @@ java { targetCompatibility = JavaVersion.VERSION_17 }
 
 dependencies {
     implementation(project(":shared"))
-    implementation(compose.desktop.currentOs)
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.10.2")
+    implementation("org.jetbrains.compose.ui:ui:1.13.0")
+    implementation("org.jetbrains.compose.foundation:foundation:1.13.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
     testImplementation(kotlin("test"))
-    testImplementation("org.jetbrains.compose.ui:ui-test-desktop:1.10.3")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+    testImplementation("org.jetbrains.compose.ui:ui-test-desktop:1.13.0")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 }
 
 compose.desktop {

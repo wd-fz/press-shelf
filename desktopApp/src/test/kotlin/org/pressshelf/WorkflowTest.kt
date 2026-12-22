@@ -1,5 +1,6 @@
 package org.pressshelf
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +31,109 @@ class WorkflowTest {
             shelf.close()
         }
     }
+
+    @Test
+    fun miuixPaletteCanChangeOnDesktopAndReturnToSettings() =
+        runDesktopComposeUiTest(width = 1230, height = 900) {
+            Table().use { table ->
+                val shelf = table.shelf
+                setContent { PressShelf(shelf, table.actions, desktop = true) }
+                waitUntil(timeoutMillis = 10_000) { shelf.ready }
+                onNodeWithText("Theme").assertDoesNotExist()
+                onNodeWithText("Settings").performClick()
+                onNodeWithText("Theme").performClick()
+                onNodeWithText("Dark").performClick()
+                onNodeWithText("Enable Monet").performClick()
+                onNodeWithText("Key color").performClick()
+                onNodeWithText("Purple").performClick()
+                onNodeWithText("Pure black background").performScrollTo().performClick()
+                runOnIdle {
+                    assertTrue(shelf.theme.miuixMonet && shelf.theme.miuixPureBlack)
+                    assertEquals(5, shelf.theme.themeMode)
+                    assertEquals(0xFF9C27B0.toInt(), shelf.theme.keyColor)
+                }
+                onNodeWithContentDescription("Back").performClick()
+                onNodeWithText("Source code and licenses").assertIsDisplayed()
+                runOnIdle { assertEquals(Page.Settings, shelf.page) }
+                onNodeWithText("Saved articles").performClick()
+                onNodeWithText("Add citation").assertIsDisplayed()
+            }
+        }
+
+    @Test
+    fun phoneCanFollowSystemAndOpenScaleDialog() =
+        runDesktopComposeUiTest(width = 360, height = 640) {
+            Table().use { table ->
+                val shelf = table.shelf
+                setContent { PressShelf(shelf, table.actions, desktop = false) }
+                waitUntil(timeoutMillis = 10_000) { shelf.ready }
+                onNodeWithText("Theme").assertDoesNotExist()
+                onNodeWithContentDescription("Settings").performClick()
+                onNodeWithText("Theme").performClick()
+                onNodeWithText("Light").performClick()
+                runOnIdle { assertEquals(1, shelf.theme.themeMode) }
+                onNodeWithText("Follow system").performClick()
+                runOnIdle { assertEquals(0, shelf.theme.themeMode) }
+                onNodeWithText("Page Scale").performScrollTo().performClick()
+                onNode(hasSetTextAction()).performTextReplacement("93")
+                onNodeWithText("OK").performClick()
+                runOnIdle { assertEquals(0.93f, shelf.theme.pageScale) }
+                onNodeWithContentDescription("Back").performClick()
+                onNodeWithText("Theme").assertIsDisplayed()
+                onNodeWithContentDescription("Discover").performClick()
+                onNodeWithText("Choose sources").assertIsDisplayed()
+            }
+        }
+
+    @Test
+    fun phoneSupportsPagerAndEdgeBackWithFloatingNavigation() =
+        runDesktopComposeUiTest(width = 360, height = 720) {
+            Table().use { table ->
+                val shelf = table.shelf
+                setContent { PressShelf(shelf, table.actions, desktop = false) }
+                waitUntil(timeoutMillis = 10_000) { shelf.ready }
+                onRoot().performTouchInput { swipeLeft() }
+                waitUntil(timeoutMillis = 5_000) { shelf.page == Page.Saved }
+                onNodeWithContentDescription("Settings").performClick()
+                onNodeWithText("Theme").performClick()
+                onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Bottom bar on small screens"))
+                onNodeWithText("Bottom bar on small screens").performClick()
+                onNodeWithText("iOS").performClick()
+                runOnIdle { assertTrue(shelf.theme.enableFloatingBottomBar) }
+                onRoot().performTouchInput { swipe(Offset(3f, 240f), Offset(225f, 240f)) }
+                waitUntil(timeoutMillis = 5_000) { shelf.page == Page.Settings }
+                onNodeWithContentDescription("Settings").assertIsSelected().performTouchInput {
+                    swipe(center, center - Offset(width * 2f, 0f))
+                }
+                waitUntil(timeoutMillis = 5_000) { shelf.page == Page.Saved }
+                onNodeWithContentDescription("Saved").assertIsSelected()
+                onNodeWithText("Add citation").assertIsDisplayed()
+                onNodeWithContentDescription("Discover").performClick()
+                onNodeWithText("Choose sources").assertIsDisplayed()
+            }
+        }
+
+    @Test
+    fun phoneShowsFourTabsAndSourcesReturnToWhereTheyOpened() =
+        runDesktopComposeUiTest(width = 360, height = 720) {
+            Table().use { table ->
+                val shelf = table.shelf
+                setContent { PressShelf(shelf, table.actions, desktop = false) }
+                waitUntil(timeoutMillis = 10_000) { shelf.ready }
+                onAllNodes(isSelectable()).assertCountEquals(4)
+                onNodeWithContentDescription("Theme").assertDoesNotExist()
+                onNodeWithContentDescription("Sources").assertDoesNotExist()
+                onNodeWithText("Choose sources").performClick()
+                onNodeWithContentDescription("Back").performClick()
+                onNodeWithContentDescription("Discover").assertIsSelected()
+                onNodeWithContentDescription("Settings").performClick()
+                onNodeWithText("Sources").performClick()
+                onNodeWithContentDescription("Back").performClick()
+                onNodeWithContentDescription("Settings").assertIsSelected()
+                onNodeWithText("Source code and licenses").performClick()
+                runOnIdle { assertEquals("https://github.com/wd-fz/press-shelf#license", table.opened) }
+            }
+        }
 
     @Test
     fun phoneCanImportSaveReopenAndExportWithoutSelectingSources() =

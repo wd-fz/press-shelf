@@ -6,7 +6,9 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import org.pressshelf.ui.theme.SettingsUiState
 
 /** A single connection, confined to a serial dispatcher. Downloads never hold it. */
 class Library private constructor(private val db: SQLiteConnection) : AutoCloseable {
@@ -80,6 +82,7 @@ class Library private constructor(private val db: SQLiteConnection) : AutoClosea
                 )
                 db.execSQL("PRAGMA user_version=1")
             }
+            db.execSQL("CREATE TABLE IF NOT EXISTS preferences(name TEXT PRIMARY KEY, data TEXT NOT NULL)")
             // A newly shipped subscription might already exist as a custom
             // URL. Keep that row, its settings and its cache on upgrade.
             val existing = query("SELECT url FROM sources") { canonicalUrl(getText(0)) }.toSet()
@@ -92,6 +95,20 @@ class Library private constructor(private val db: SQLiteConnection) : AutoClosea
             "INSERT INTO sources(id,name,url,coverage,enabled) VALUES(?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
             p.id, p.name, p.url, p.coverage, enabled,
         )
+    }
+
+    internal suspend fun loadTheme(): SettingsUiState = withContext(io) {
+        val raw = query("SELECT data FROM preferences WHERE name='theme'") { getText(0) }.singleOrNull()
+        try {
+            if (raw == null) SettingsUiState() else json.decodeFromString<SettingsUiState>(raw).normalized()
+        } catch (_: SerializationException) {
+            // Damaged display preferences must never block access to a teacher's drafts.
+            SettingsUiState()
+        }
+    }
+
+    internal suspend fun saveTheme(settings: SettingsUiState) = withContext(io) {
+        execute("INSERT OR REPLACE INTO preferences(name,data) VALUES('theme',?)", json.encodeToString(settings))
     }
 
     suspend fun sources() = withContext(io) {

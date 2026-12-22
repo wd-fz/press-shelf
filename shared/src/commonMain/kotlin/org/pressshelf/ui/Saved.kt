@@ -32,15 +32,18 @@ internal fun Saved() {
                     }
                 } else {
                     Rule()
-                    LazyColumn(Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = LocalBarPadding.current),
+                    ) {
                         items(shelf.saved, key = { it.citation.key }) { entry ->
                             val active = entry.citation.key == item?.citation?.key
                             Column(
-                                Modifier.fillMaxWidth().background(if (active) Mint else White)
+                                Modifier.fillMaxWidth().background(if (active) Highlight else Panel)
                                     .clickable { if (!active) shelf.editSaved(entry) }.padding(20.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Label(entry.citation.publisher, color = Teal, size = 13, weight = FontWeight.SemiBold)
+                                Label(entry.citation.publisher, color = Accent, size = 13, weight = FontWeight.SemiBold)
                                 Heading(entry.citation.title, size = 18)
                                 val status = if (entry.notes == Notes()) "Add notes" else "Includes your notes"
                                 Helper(listOfNotNull(entry.citation.published, status).joinToString(" · "))

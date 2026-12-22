@@ -1,0 +1,49 @@
+KernelSU Manager settings and navigation
+
+The PressShelf interface includes code from KernelSU Manager by the KernelSU
+contributors. The upstream source is available at
+https://github.com/tiann/KernelSU/tree/dc48a9d7b929957d5d0204390aaa1d4f6e37f8e6/manager/app/src/main
+
+PressShelf's original code is licensed under GNU AGPL version 3. The
+KernelSU-derived components retain GNU GPL version 3. Section 13 of both
+licenses permits combining these works, and the AGPL network interaction
+requirement applies to the combination. See PressShelf-AGPL-3.0.txt and
+KernelSU-GPL-3.0.txt for the terms and disclaimers of warranty.
+
+The corresponding source, including the build scripts, is available at
+https://github.com/wd-fz/press-shelf
+Use the same commit as the build or release.
+
+Adapted for PressShelf on 2026-12-22 from the following files under
+java/me/weishu/kernelsu within the upstream source.
+
+  ui/theme/Colors.kt, Theme.kt and MiuixTheme.kt
+  ui/screen/colorpalette/ColorPaletteScreen.kt, ColorPaletteUiState.kt
+  and ColorPaletteScreenMiuix.kt
+  ui/component/miuix/ScaleDialog.kt
+  ui/util/BlurExt.kt and TopAppBarScroll.kt
+  ui/screen/settings/SettingsMiuix.kt (weishu) and SettingsUiState.kt
+  ui/component/bottombar/BottomBar.kt and BottomBarMiuix.kt
+  ui/component/FloatingBottomBar.kt
+  ui/component/miuix/animation/DampedDragAnimation.kt and InteractiveHighlight.kt
+  ui/component/miuix/modifier/DragGestureInspector.kt
+  ui/viewmodel/SettingsViewModel.kt and data/repository/SettingsRepositoryImpl.kt
+  ui/MainActivity.kt (display density and pager integration)
+  res/values/strings.xml (English strings under src/main)
+
+PressShelf uses the Miuix implementation. Shared Compose code uses the
+PressShelf navigation model and a local SQLite preference record. The app
+reads Android system accent colors where available. Other devices have a
+fixed default seed. Screen-specific controls apply to article previews and
+library counts. The system bars, predictive back handling, gesture handling
+and settings storage have been adapted for the two PressShelf clients.
+
+The four destinations, badges and setting rows are specific to PressShelf.
+The drag animation uses the Compose frame clock and the interactive highlight
+uses a cross-platform radial gradient. The floating bar is based on the
+compose-miuix-ui IosLiquidGlassNavigationBar example (Apache License 2.0).
+The liquid effects in ui/component/liquid (CombinedBackdrop.kt, InnerShadow.kt,
+Lens.kt and Vibrancy.kt) are adapted from Kyant0/AndroidLiquidGlass via
+the compose-miuix-ui example and KernelSU. See Apache-2.0.txt.
+https://github.com/Kyant0/AndroidLiquidGlass
+https://github.com/compose-miuix-ui/miuix

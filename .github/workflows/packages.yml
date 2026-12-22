@@ -90,11 +90,13 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v5
+      - name: Install the Android compile SDK
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
       - name: Build pilot and device tests
         run: ./gradlew :androidApp:assemblePilot :androidApp:lintDebug :androidApp:assembleDebugAndroidTest :shared:assembleAndroidDeviceTest --stacktrace
       - name: Check pilot signature and alignment
         run: |
-          tools="$ANDROID_HOME/build-tools/35.0.0"
+          tools="$ANDROID_HOME/build-tools/37.0.0"
           "$tools/apksigner" verify --verbose androidApp/build/outputs/apk/pilot/*.apk
           "$tools/zipalign" -c -P 16 4 androidApp/build/outputs/apk/pilot/*.apk
           sha256sum androidApp/build/outputs/apk/pilot/*.apk

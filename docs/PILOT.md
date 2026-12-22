@@ -17,7 +17,7 @@ Use this checklist on the school network before selecting any default subscripti
 - [ ] On a physical Android device with Android 8.0 or later, install **PressShelf Pilot** if permitted. Follow the [installation notes](../README.md#install-a-pilot-build).
 - [ ] On each target, confirm the interface, error messages and handout headings are in English with a non-English system language. The native file picker may use the system language.
 - [ ] Start with an empty library. Make sure there are no selected feeds or articles. Confirm **New handout** is available.
-- [ ] In **Sources**, select Science News Explores, Smart News and both The Conversation topics. Leave the three optional feeds off for the baseline. Choose **Refresh sources** twice. Compare counts and investigate duplicates or any publisher update.
+- [ ] In **Settings → Sources**, select Science News Explores, Smart News and both The Conversation topics. Leave the three optional feeds off for the baseline. Choose **Refresh sources** twice. Compare counts and investigate duplicates or any publisher update.
 - [ ] Scroll to **Classroom pilot** at the end of **Sources**. Choose **Save pilot worksheet** and select a local destination. Keep the TXT file for this device. It contains selected feed addresses and article links. Leave private feeds out.
 - [ ] Open the original links in the worksheet's first section on the target network. Confirm the actual article is readable, including on Android. Record a paywall, sign-in, unavailable page or filter separately. A successful status code alone is insufficient.
 - [ ] Confirm at least two complementary publications have working feeds and two accessible original links each. Repeat the worksheet if you change the mix.

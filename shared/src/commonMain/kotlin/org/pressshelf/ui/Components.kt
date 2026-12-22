@@ -37,16 +37,17 @@ import org.pressshelf.Workspace
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 
-internal val Ink = Color(0xFF1C302F)
-internal val Teal = Color(0xFF096653)
-internal val Muted = Color(0xFF576D67)
-internal val Mint = Color(0xFFDFF1E9)
+internal val Ink @Composable get() = colorScheme.onBackground
+internal val Accent @Composable get() = colorScheme.primary
+internal val Muted @Composable get() = colorScheme.onSurfaceSecondary
+internal val Highlight @Composable get() = colorScheme.tertiaryContainer
+internal val Line @Composable get() = colorScheme.dividerLine
+internal val Paper @Composable get() = colorScheme.surface
+internal val DangerText @Composable get() = colorScheme.error
+internal val Panel @Composable get() = colorScheme.background
 internal val Apricot = Color(0xFFF59663)
-internal val Line = Color(0xFFDBE4DE)
-internal val Paper = Color(0xFFF5F8F5)
-internal val Rust = Color(0xFFA14126)
-internal val White = Color.White
 internal val Edge = RoundedCornerShape(14.dp)
 internal val LocalWide = staticCompositionLocalOf { false }
 internal val LocalShort = staticCompositionLocalOf { false }
@@ -77,7 +78,7 @@ internal fun Heading(title: String, modifier: Modifier = Modifier, size: Int = 2
 }
 
 @Composable
-internal fun Tag(text: String, color: Color = Teal) {
+internal fun Tag(text: String, color: Color = Accent) {
     Text(text.uppercase(), color = color, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, fontSize = 11.sp, lineHeight = 16.sp)
 }
 
@@ -103,14 +104,14 @@ internal fun Action(
     onClick: () -> Unit,
 ) {
     val bg = when (kind) {
-        Kind.Primary -> Teal
-        Kind.Secondary -> Mint
+        Kind.Primary -> Accent
+        Kind.Secondary -> Highlight
         Kind.Quiet, Kind.Danger -> Color.Transparent
     }
     val fg = when (kind) {
-        Kind.Primary -> White
-        Kind.Danger -> Rust
-        else -> Teal
+        Kind.Primary -> colorScheme.onPrimary
+        Kind.Danger -> DangerText
+        else -> Accent
     }
     val shown = if (enabled) fg else Muted
     Button(
@@ -133,7 +134,7 @@ internal fun Action(
 internal fun IconAction(
     icon: Icon,
     description: String,
-    color: Color = Teal,
+    color: Color = Accent,
     background: Color = Color.Transparent,
     onClick: () -> Unit,
 ) {
@@ -146,11 +147,11 @@ internal fun IconAction(
 
 @Composable
 internal fun Choice(text: String, selected: Boolean, icon: Icon? = null, onClick: () -> Unit) {
-    val color = if (selected) Teal else Muted
+    val color = if (selected) Accent else Muted
     val shape = RoundedCornerShape(24.dp)
     Row(
-        Modifier.clip(shape).background(if (selected) Mint else White)
-            .border(1.dp, if (selected) Mint else Line, shape)
+        Modifier.clip(shape).background(if (selected) Highlight else Panel)
+            .border(1.dp, if (selected) Highlight else Line, shape)
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 13.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -182,8 +183,8 @@ internal fun Field(
                 if (changed.length <= limit) onChange(changed)
                 else shelf.notify("$label can have up to $limit characters. The change was not applied.", true)
             },
-            Modifier.fillMaxWidth().clip(Edge).background(White)
-                .border(if (focused) 1.5.dp else 1.dp, if (focused) Teal else Line, Edge)
+            Modifier.fillMaxWidth().clip(Edge).background(Panel)
+                .border(if (focused) 1.5.dp else 1.dp, if (focused) Accent else Line, Edge)
                 .semantics { contentDescription = label },
             textStyle = TextStyle(color = Ink, fontSize = 15.sp, lineHeight = 23.sp, fontFamily = FontFamily.SansSerif),
             singleLine = lines == 1, minLines = lines, maxLines = if (lines == 1) 1 else lines * 2,
@@ -192,7 +193,7 @@ internal fun Field(
                 keyboard?.hide()
                 focus.clearFocus()
             }),
-            cursorBrush = SolidColor(Teal), interactionSource = interaction,
+            cursorBrush = SolidColor(Accent), interactionSource = interaction,
             decorationBox = { editor ->
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 14.dp, end = if (search) 4.dp else 14.dp),
@@ -225,7 +226,7 @@ internal fun Modal(
     val shelf = LocalShelf.current
     Dialog(onDismissRequest = dismiss) {
         Column(Modifier.widthIn(max = 510.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp))
-            .background(White).padding(20.dp)) {
+            .background(Panel).padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Heading(title, Modifier.weight(1f), 22)
                 IconAction(Icon.Close, "Close dialog", onClick = dismiss)
@@ -234,7 +235,7 @@ internal fun Modal(
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp), content = body,
             )
-            shelf.notice?.takeIf { it.failure }?.let { Label(it.text, color = Rust, size = 14) }
+            shelf.notice?.takeIf { it.failure }?.let { Label(it.text, color = DangerText, size = 14) }
             if (confirm != null) {
                 Gap(8)
                 Action(confirm, Modifier.fillMaxWidth(), enabled = enabled, onClick = onConfirm)
@@ -273,12 +274,12 @@ internal fun Pane(
 ) {
     if (LocalWide.current) {
         Row(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(0.46f).fillMaxHeight().background(White)) { list() }
+            Box(Modifier.weight(0.46f).fillMaxHeight().background(Panel)) { list() }
             Box(Modifier.width(1.dp).fillMaxHeight().background(Line))
             Box(Modifier.weight(0.54f).fillMaxHeight().background(Paper)) { detail() }
         }
     } else {
-        Box(Modifier.fillMaxSize().background(White)) { if (selected) detail() else list() }
+        Box(Modifier.fillMaxSize().background(Panel)) { if (selected) detail() else list() }
     }
 }
 
@@ -292,11 +293,12 @@ internal fun Empty(
 ) {
     Column(
         Modifier.fillMaxWidth().then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+            .padding(bottom = if (scrollable) LocalBarPadding.current else 0.dp)
             .padding(horizontal = 28.dp, vertical = 36.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Box(Modifier.size(66.dp).clip(RoundedCornerShape(24.dp)).background(Mint), contentAlignment = Alignment.Center) {
-            Glyph(icon, Teal, 29)
+        Box(Modifier.size(66.dp).clip(RoundedCornerShape(24.dp)).background(Highlight), contentAlignment = Alignment.Center) {
+            Glyph(icon, Accent, 29)
         }
         Heading(title, size = 23, center = true)
         Label(help, Modifier.widthIn(max = 370.dp), Muted, center = true)
