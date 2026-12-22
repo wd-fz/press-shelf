@@ -16,6 +16,7 @@ dependencies {
     implementation("org.jetbrains.compose.foundation:foundation:1.13.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
     testImplementation(kotlin("test"))
+    testImplementation("io.ktor:ktor-client-core:3.4.3")
     testImplementation("org.jetbrains.compose.ui:ui-test-desktop:1.13.0")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 }

@@ -1,6 +1,6 @@
 # Live search and reader check
 
-2026-12-22T07:59:14.863546636Z · Fresh library, 12 default feeds refreshed, 523 indexed links before deduplication.
+2026-12-22T08:17:48.689748396Z · Fresh library, 12 default feeds refreshed, 523 indexed links before deduplication.
 
 First five results for each of 15 topics, using the app’s ranking. 75 result positions, 75 distinct pages. Repeated links are requested once. Readable means the reader found substantial article text with no detected cutoff. The counts measure extraction, not editorial completeness, classroom suitability or reuse rights.
 
@@ -40,7 +40,7 @@ Local 9 · Archaeology News 1 · Science News Explores 10 · Global Voices 10 ·
 
 ## Sports and Fitness
 
-Local 9 · Archaeology News 0 · Science News Explores 10 · Global Voices 10 · NASA archive 7 · NASA Science 2 · Teaching with the Library 0
+Local 10 · Archaeology News 0 · Science News Explores 10 · Global Voices 10 · NASA archive 7 · NASA Science 2 · Teaching with the Library 0
 
 - [These culturally conscious African fashion designers are leading another sportswear revolution](https://globalvoices.org/2022/12/08/these-culturally-conscious-african-fashion-designers-are-leading-another-sportswear-revolution/) · Global Voices · Readable · 27 blocks, 1354 words
 - [Enda, Kenya’s first running shoe brand hopes to make it big in the global sports scene](https://globalvoices.org/2022/01/18/enda-kenyas-first-running-shoe-brand-hopes-to-make-it-big-in-the-global-sports-scene/) · Global Voices · Readable · 11 blocks, 687 words
@@ -50,7 +50,7 @@ Local 9 · Archaeology News 0 · Science News Explores 10 · Global Voices 10 ·
 
 ## Natural Disasters
 
-Local 9 · Archaeology News 9 · Science News Explores 10 · Global Voices 10 · NASA archive 4 · NASA Science 10 · Teaching with the Library 10
+Local 9 · Archaeology News 9 · Science News Explores 10 · Global Voices 10 · NASA archive 4 · NASA Science 9 · Teaching with the Library 10
 
 - [Turkey's struggle against natural disasters: wildfires, drought, floods, and a possible earthquake](https://globalvoices.org/2021/09/01/turkeys-struggle-against-natural-disasters-wildfires-drought-floods-and-a-possible-earthquake/) · Global Voices · Readable · 24 blocks, 1167 words
 - [Natural disasters in Mongolia grow worse and threaten the future of nomadic way of life](https://globalvoices.org/2024/02/26/natural-disasters-in-mongolia-grow-worse-and-threaten-the-future-of-nomadic-way-of-life/) · Global Voices · Readable · 10 blocks, 581 words
@@ -187,7 +187,7 @@ First indexed result per source after enabling the full catalog in a second fres
 - [2026 Year in Review: History and Arts Stories](https://newsforkids.net/articles/2026/12/17/2026-year-in-review-history-and-arts-stories/) · NewsForKids.net · Readable · 20 blocks, 509 words
 - [Nat Geo Kids’ Christmas Gift Guide!](https://www.natgeokids.com/uk/kids-club/entertainment/general-entertainment/christmas-gift-ideas-for-kids/) · National Geographic Kids · Partial · 49 blocks, 745 words
 - [Pupils in NI use AI for work much less than global average, study finds](https://www.bbc.co.uk/news/articles/cq36g612n7d6o?at_medium=RSS&at_campaign=rss) · BBC News · Education · Readable · 37 blocks, 824 words
-- [Who am I? Plus today's other quizzes](https://www.bbc.co.uk/sport/football/articles/c623jjkedkvpo?at_medium=RSS&at_campaign=rss) · BBC Sport · Readable · 17 blocks, 159 words
+- [Who am I? Plus today's other quizzes](https://www.bbc.co.uk/sport/football/articles/c623jjkedkvpo?at_medium=RSS&at_campaign=rss) · BBC Sport · Readable · 16 blocks, 150 words
 - [Japanese scientists discover a powerful anti-aging compound in aged garlic](https://www.sciencedaily.com/releases/2026/12/261218015847.htm) · ScienceDaily · Sports Medicine · Readable · 23 blocks, 844 words
 - [Your voice may reveal how fast your brain and body are aging](https://www.sciencedaily.com/releases/2026/12/261213035442.htm) · ScienceDaily · Language Acquisition · Readable · 24 blocks, 942 words
 - [Frankie Valli, frontman of Four Seasons and inspiration behind Jersey Boys musical, dies at 92](https://www.npr.org/2026/12/21/847583087/frankie-valli-the-four-seasons-obituary) · NPR · Music · Readable · 13 blocks, 423 words
@@ -199,7 +199,7 @@ First indexed result per source after enabling the full catalog in a second fres
 - [Roman fort near the Pyrenees points to an emperor’s hunt for his rival’s supporters](https://archaeologymag.com/2026/12/roman-fort-near-the-pyrenees-septimius-severus/) · Archaeology News Online Magazine · Readable · 14 blocks, 461 words
 - [More than a game: How basketball is helping young people find hope, belonging and a future](https://news.un.org/feed/view/en/story/2026/12/1169036) · UN News · Culture and Education · Readable · 45 blocks, 925 words
 - [Ultra-processed food industry turns to the courts to delay public health policies in Brazil](https://globalvoices.org/2026/12/21/ultra-processed-food-industry-turns-to-the-courts-to-delay-public-health-policies-in-brazil/) · Global Voices · Readable · 33 blocks, 1324 words
-- [Top of the Charts: our most popular work in 2026](https://ourworldindata.org/top-of-the-charts-2026) · Our World in Data · Readable · 170 blocks, 3606 words
+- [Top of the Charts: our most popular work in 2026](https://ourworldindata.org/top-of-the-charts-2026) · Our World in Data · Readable · 160 blocks, 3449 words
 - [Concerto Biosciences is tapping into the power of microbial communities](https://news.mit.edu/2026/concerto-biosciences-tapping-into-power-microbial-communities-1218) · MIT News · Artificial Intelligence · Readable · 27 blocks, 1173 words
 - [US passes bill to ban prediction market bets on death and war](https://www.bbc.co.uk/news/articles/c6y88941pj2vo?at_medium=RSS&at_campaign=rss) · BBC News · Technology · Readable · 20 blocks, 497 words
 - [NASA Troubleshooting Space Station Thermal System Issue](https://www.nasa.gov/blogs/spacestation/2026/12/21/nasa-troubleshooting-space-station-thermal-system-issue/) · NASA · International Space Station · Readable · 5 blocks, 232 words

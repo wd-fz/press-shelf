@@ -95,13 +95,19 @@ internal val archives = listOf(
     Archive("teachers", "Teaching with the Library", "https://blogs.loc.gov/teachers", "Primary sources · search RSS", true),
 )
 
+private val publisherHost = Regex("""[a-z0-9.-]+\.[a-z][a-z0-9-]+""")
+
+// The user chooses a public host for this one search, independent of subscriptions.
+internal fun isPublisherDomain(domain: String): Boolean =
+    domain.length <= 253 && publisherHost.matches(domain) && publicArticleUrl("https://$domain/") != null
+
 // A token is only passed to this fixed endpoint. One explicitly requested page costs one request.
 internal class Brave(private val token: String, val domain: String) : SearchProvider {
     override val id = "brave"
     override val name = "Brave Search"
     override val coverage = "Publisher websites"
     override suspend fun search(client: HttpClient, request: Search, page: Int): ProviderPage {
-        require(domain.matches(Regex("[a-zA-Z0-9.-]+")))
+        require(isPublisherDomain(domain))
         val query = "site:$domain ${request.text}".encodeURLParameter()
         val bytes = fetch(client, "https://api.search.brave.com/res/v1/web/search?q=$query&count=10&offset=${page-1}", token)
         val hits = Json.parseToJsonElement(bytes.decodeToString()).jsonObject["web"]?.jsonObject

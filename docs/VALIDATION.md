@@ -11,9 +11,22 @@ On 2026-12-22 UTC, a fresh database indexed 523 links from the 12 default feeds 
 
 - Both partial topic hits were short, single-paragraph Global Voices items. The separate catalog sample marked a BBC episode synopsis and a National Geographic Kids gift guide as partial.
 - Compare opening and closing paragraphs, headings, source credit and links against the publisher page. During development the comparison exposed markup quirks including social-sharing layout classes surrounding the entire text, sidebar anchor IDs on section headings and a lead paragraph outside the main text container.
+- An Android search also surfaced [Planets Over Egyptian Pyramid](https://science.nasa.gov/learning-resources/science-for-everyone/planets-over-egyptian-pyramid/). Links wrapping whole paragraphs caused the reader to include topic cards and flag an incomplete ending. The corrected reader returned the 1,033-character paragraph, its image credit and copyright notice, without the recommendation cards. The regression test uses a synthetic page with the same layout.
+- A simulated Brave API response from a domain outside the catalog checked the domain filter, article opening and separation of the search token from the article request. No paid search was made.
 - A separate [reader audit](PROVIDERS.md#reproduction) fetched 15 ranked results across Archaeology News, Global Voices, NASA and Science News Explores. All 15 passed temporary authorized-import simulation, offline reopen, document equality, DOCX export and backup restoration.
-- The JVM suite passed 44 tests. The desktop suite passed 12, including a live query for **Music** that opened the first result from Global Voices and displayed the first paragraph. The desktop UI also opened the top results for **Ancient Egypt** and **Climate change** in separate runs.
-- The API 26 emulator passed all 15 targeted extraction, article and cancellation tests. Android debug and release lint reported zero errors. The Open XML SDK found zero validation issues in both sample documents.
+- The JVM suite passed 46 tests. The desktop suite passed 13, including a delayed provider overtaking ten earlier results and a live query for **Music** that opened the first result from Global Voices and displayed the first paragraph. The desktop UI also opened the top results for **Ancient Egypt** and **Climate change** in separate runs.
+- The API 26 emulator passed all 17 targeted extraction, article and cancellation tests. Android debug and release lint reported zero errors. The Open XML SDK found zero validation issues in both sample documents.
+
+### Custom feed searches
+
+A separate empty library with default subscriptions off indexed 91 links from four custom feeds outside the catalog. Each query used a source filter. The first ranked hit opened in the same reader without a saved document or an API key.
+
+| Custom feed | Query | Indexed | Hits | First result | Reader blocks |
+| --- | --- | ---: | ---: | --- | ---: |
+| [Mozilla](https://blog.mozilla.org/en/feed/) | resilience | 21 | 1 | [Policy agenda](https://blog.mozilla.org/en/mozilla/internet-policy/post-quantum-transition-policy-agenda/) | 22 |
+| [Raspberry Pi](https://www.raspberrypi.com/news/feed/) | choir | 10 | 1 | [Pico relay choir](https://www.raspberrypi.com/news/raspberry-pi-pico-relay-choir/) | 10 |
+| [WordPress](https://wordpress.org/news/feed/) | Ski Club | 10 | 1 | [Ski Club collection](https://wordpress.org/news/2026/12/wp-ski-club-collection/) | 12 |
+| [EFF](https://www.eff.org/rss/updates.xml) | Copyright Office | 50 | 2 | [The Copyright Office belongs in a library](https://www.eff.org/deeplinks/2026/12/copyright-office-belongs-library-not-presidents-hands) | 9 |
 
 ## 2.0 redesign
 

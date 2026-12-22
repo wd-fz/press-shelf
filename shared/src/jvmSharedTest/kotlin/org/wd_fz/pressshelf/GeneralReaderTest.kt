@@ -63,6 +63,18 @@ class GeneralReaderTest {
     }
 
     @Test
+    fun linkedCardsSurroundingAShortArticleCannotOutscoreTheStory() {
+        val paragraph = "$first $last $first $last"
+        val cards = (1..5).joinToString("") {
+            """<a href="/topic/$it"><div><h3>Another topic $it</h3><p>More about the garden. $first…</p></div></a>"""
+        }
+        val content = read("""<article><div class="entry-content"><p>$paragraph</p></div>
+            <section><h2>Keep exploring</h2>$cards</section></article>""")
+        assertEquals(listOf(paragraph), content.original.blocks.map { it.text })
+        assertTrue(content.complete)
+    }
+
+    @Test
     fun unlabelledContainersMixedScriptsPlainTextAndEncoding() {
         val answer = read("""<div><nav>Menu</nav><div><p>$first</p><p>花朵和蜜蜂。 🌻</p>
             <p>$last</p></div><div class="related-stories"><p>$first</p></div></div>""")
@@ -111,6 +123,37 @@ class GeneralReaderTest {
             assertFalse(content.editable)
             assertFailsWith<IllegalArgumentException> { content.authorizedImport(true) }
             assertFailsWith<UserError> { exportDocx(Document(content)) }
+        }
+    }
+
+    @Test
+    fun optionalSearchAcceptsUnlistedPublishersAndKeepsItsTokenAtTheApi() = runBlocking {
+        val domain = "journal.example"
+        assertTrue(isPublisherDomain(domain))
+        for (invalid in listOf("", "localhost", "site.local", "site.internal", "127.0.0.1",
+            "user@journal.example", "https://journal.example", "journal.example/news", "x..example", "a.b example.org"))
+            assertFalse(isPublisherDomain(invalid), invalid)
+        val engine = MockEngine { request ->
+            when (request.url.host) {
+                "api.search.brave.com" -> {
+                    assertEquals("site:$domain garden", request.url.parameters["q"])
+                    assertEquals("test-token", request.headers["X-Subscription-Token"])
+                    respond("""{"web":{"results":[{"url":"$url","title":"Garden"},
+                        {"url":"https://$domain.example.org/other","title":"Other site"}]}}""")
+                }
+                domain -> {
+                    assertNull(request.headers["X-Subscription-Token"])
+                    respond(article, headers = headersOf(HttpHeaders.ContentType, "text/html"))
+                }
+                else -> fail("Unexpected host")
+            }
+        }
+        HttpClient(engine) { followRedirects = false }.use { client ->
+            val result = Brave("test-token", domain).search(client, Search("garden"), 1).hits.single()
+            assertEquals(url, result.citation.url)
+            val text = retrieveArticle(client, result)
+            assertTrue(text.complete)
+            assertEquals(listOf(first, last), text.original.blocks.map { it.text })
         }
     }
 

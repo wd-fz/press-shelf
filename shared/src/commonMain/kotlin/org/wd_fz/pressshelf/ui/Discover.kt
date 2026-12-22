@@ -26,16 +26,17 @@ internal fun Discover() {
     val shelf = LocalShelf.current
     val scroll = rememberLazyListState()
     // LazyColumn preserves the first visible key when faster providers are overtaken.
-    // Keep showing rank one until the reader has actually scrolled this search.
+    // Schedule the new position for the next measure. Forcing a measure here can
+    // re-enter a pending composition when several providers finish in one frame.
     var moved by remember(shelf.search) { mutableStateOf(false) }
     LaunchedEffect(shelf.search) {
-        scroll.scrollToItem(0)
+        scroll.requestScrollToItem(0)
         snapshotFlow { scroll.isScrollInProgress }.collect { scrolling ->
             if (scrolling) moved = true
         }
     }
     LaunchedEffect(shelf.results.firstOrNull()?.citation?.key) {
-        if (!moved && !scroll.isScrollInProgress) scroll.scrollToItem(0)
+        if (!moved && !scroll.isScrollInProgress) scroll.requestScrollToItem(0)
     }
     Pane(list = { SearchResults(scroll) }, selected = shelf.article != null) { Reader() }
 }
@@ -150,17 +151,19 @@ private fun ProviderStatus(dismiss: () -> Unit) {
         if (query.text.isNotBlank()) {
             val scope = rememberCoroutineScope()
             val vault = actions.credential
-            var domain by remember { mutableStateOf("www.smithsonianmag.com") }
+            var domain by remember { mutableStateOf("") }
             if (vault != null && shelf.prefs.online) {
                 Tag("Brave Search · Optional")
                 Helper("One request per tap with your token from Settings. Date filters exclude undated web results.")
                 Field(domain, "Publisher domain") { domain = it.trim().lowercase() }
-                Action("Search with Brave", compact = true, enabled = "brave" !in shelf.pending &&
-                    shelf.sources.any { it.publication.url.substringAfter("://").substringBefore("/") == domain }) {
+                val valid = isPublisherDomain(domain)
+                if (domain.isNotEmpty() && !valid) Helper("Enter a public domain without a scheme or path.")
+                Action("Search with Brave", compact = true, enabled = "brave" !in shelf.pending && valid) {
+                    val host = domain
                     scope.launch {
                         val token = runCatching { vault(null) }.getOrNull()
                         if (token.isNullOrBlank()) shelf.notify("Set your API token in Settings.", true)
-                        else { shelf.more("brave", Brave(token, domain)); dismiss() }
+                        else { shelf.more("brave", Brave(token, host)); dismiss() }
                     }
                 }
                 shelf.remote["brave"]?.let { Helper(it.error ?: "${it.hits.size} web results") }
