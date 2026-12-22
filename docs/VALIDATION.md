@@ -1,5 +1,13 @@
 # Verification record
 
+## 2.1.0 launcher, Saved and article editing
+
+- On Android 8 the adaptive book icon appeared in the launcher at app-drawer size. The installed app test renders the adaptive icon and checks the vector layers. On Android 13 and later it also checks the silhouette and transparent spine and ribbon. The [preview sheet](images/android-launcher.png) illustrates sample launcher masks and tints.
+- The local build passed 60 shared JVM tests and 15 desktop tests, including phone and split layouts. With live checks enabled, **Music** opened [a Global Voices article about Casablanca](https://globalvoices.org/2026/09/13/as-casablancas-music-scene-grows-its-musicians-struggle/) with 35 blocks. All 15 samples from Archaeology News, Global Voices, NASA and Science News Explores passed the reader audit. Publisher availability and ranking can change.
+- The Android 8 emulator exercised offline bookmark organization, import rollback, backup restoration, automatic and explicit saves, finding and styling the second occurrence, undo, reopening an editor and exporting. Both Android lint variants completed with zero errors.
+- A v2.0.2 APK on a disposable Android 8 emulator saved a typed article with an empty original and a nonempty revision. The new reader uses the saved personal text as a recovery point. Tests also cover reopening a previously empty draft and completing it after the first save.
+- Microsoft Open XML SDK validation reported zero issues for both DOCX samples. LibreOffice Writer rendered both pairs of numbered paragraphs as 1, 2. The sourced article retained two links, credit and notes. The offline sample displayed Chinese characters and a plant emoji. Interactive Word, WPS and physical device checks remain in the [field checklist](PILOT.md).
+
 ## 2.0.2 background scheduling and connectivity
 
 - The [Android 16 regression run](https://github.com/wd-fz/press-shelf/actions/runs/51016279532) on unmodified v2.0.1 application code reproduced a SecurityException at the unmetered JobScheduler request. The signed v2.0.1 manifest lacked ACCESS_NETWORK_STATE. The new tests cover the settings switch, recreation, interval changes, cancellation, and a system that refuses job scheduling. The signed upgrade check also starts the app with background refresh already enabled.

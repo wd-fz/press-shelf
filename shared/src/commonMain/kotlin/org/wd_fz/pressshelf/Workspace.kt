@@ -75,6 +75,8 @@ class Workspace(
         private set
     var bookmarks by mutableStateOf(emptyList<SavedArticle>())
         private set
+    internal var savedSearch by mutableStateOf(SavedSearch())
+    internal var showingBookmarks by mutableStateOf(false)
     var documents by mutableStateOf(emptyList<Document>())
         private set
     var current by mutableStateOf<Document?>(null)
@@ -177,7 +179,10 @@ class Workspace(
         }
 
     fun back() = saveAndLeave {
-        if (returnReader) editing = false else showPage(backTarget)
+        if (returnReader) {
+            current = current?.withOriginal()
+            editing = false
+        } else showPage(backTarget)
     }
 
     internal fun updateTheme(change: SettingsUiState.() -> SettingsUiState) {
@@ -287,7 +292,13 @@ class Workspace(
     }
 
     private var active = true
-    fun background() { active = false }
+    fun background() {
+        active = false
+        if (dirty) {
+            autoSave?.cancel()
+            autoSave = action { flush() }
+        }
+    }
     fun resume() { active = true; foreground() }
 
     private fun foreground() {
@@ -363,10 +374,7 @@ class Workspace(
                         try {
                             val content = reader?.invoke(item) ?: retrieveArticle(articleHttp.value, item)
                             ensureActive()
-                            val old = bookmarks.find { it.citation.key == key }?.notes
-                            val notes = listOfNotNull(old?.introduction, old?.vocabulary, old?.questions)
-                                .filter { it.isNotBlank() }.joinToString("\n")
-                            current = Document(content, notes = notes)
+                            current = Document(content).withBookmark(bookmarks.find { it.citation.key == key })
                             bodyStatus = if (content.complete) "" else "Only part of the article may be visible."
                         } catch (e: Exception) {
                             ensureActive()
@@ -380,22 +388,42 @@ class Workspace(
         }
     }
 
-    fun bookmark(item: SavedArticle) {
-        action { library.save(item, updateNotes = true); reloadSaved(); notify("Bookmarked · Link and notes only") }
+    fun bookmark(item: SavedArticle, organize: Boolean = false) {
+        action {
+            writes.withLock {
+                library.save(item, updateNotes = organize)
+                reloadSaved()
+                val doc = current
+                if (doc != null && !doc.content.reusable && doc.id == item.citation.key)
+                    current = doc.withBookmark(bookmarks.find { it.citation.key == doc.id })
+            }
+            notify(if (organize) "Bookmark updated" else "Bookmarked · Link and notes only")
+        }
     }
 
     fun unbookmark(key: String) {
-        action { library.unsave(key); reloadSaved() }
+        action {
+            writes.withLock {
+                library.unsave(key)
+                reloadSaved()
+                val doc = current
+                if (doc != null && !doc.content.reusable && doc.id == key)
+                    current = doc.copy(notes = "", tags = "", collection = "")
+            }
+        }
     }
 
     fun saveDocument(doc: Document) {
         val selected = current
         action {
             writes.withLock {
-                library.saveDocument(doc)
-                if (doc.content.citation != null) library.unsave(doc.id)
-                if (selected?.id == doc.id && current === selected) current = doc
+                val importing = doc.content.citation != null && documents.none { it.id == doc.id }
+                if (importing) library.importArticle(doc) else library.saveDocument(doc)
                 reloadSaved()
+                if (selected?.id == doc.id && current === selected) {
+                    current = documents.first { it.id == doc.id }
+                    if (importing && page == Page.Saved) showingBookmarks = false
+                }
             }
             notify("Saved offline")
         }
@@ -411,6 +439,8 @@ class Workspace(
     fun newArticle() {
         saveAndLeave {
             showPage(Page.Saved)
+            showingBookmarks = false
+            savedSearch = SavedSearch(order = savedSearch.order)
             current = Document(ArticleContent(Revision()))
             editing = true
         }
@@ -435,7 +465,7 @@ class Workspace(
     fun change(revision: Revision, record: Boolean = true) {
         val doc = current ?: return
         if (!editing || !doc.content.editable || revision == doc.revision) return
-        if (revision.blocks.sumOf { it.text.length.toLong() } > MAX_READING_CHARS) {
+        if (revision.textLength > MAX_READING_CHARS) {
             notify("Article too long.", true)
             return
         }
@@ -485,9 +515,15 @@ class Workspace(
             persistTheme()
             if (!dirty && !force) return
             val doc = current ?: return
-            library.saveDocument(doc)
+            // A pause while typing should persist a recoverable draft, not make
+            // the first few characters the permanent original for this session.
+            val snapshot = doc.withOriginal()
+            library.saveDocument(snapshot)
             reloadSaved()
-            if (doc == current) dirty = false
+            if (doc === current) {
+                if (force) current = snapshot
+                dirty = false
+            }
         }
     }
 
@@ -496,7 +532,6 @@ class Workspace(
     }
 
     fun organize(doc: Document) {
-        if (current?.id == doc.id) current = doc
         saveDocument(doc)
     }
 
@@ -506,9 +541,12 @@ class Workspace(
 
     fun restore(bytes: ByteArray) {
         action {
-            val added = library.restore(bytes)
-            reloadSaved()
-            notify("Imported $added articles. Existing items kept.")
+            writes.withLock {
+                val oldCount = bookmarks.size
+                val added = library.restore(bytes)
+                reloadSaved()
+                notify("Imported $added articles and ${bookmarks.size - oldCount} bookmarks. Existing items kept.")
+            }
         }
     }
 

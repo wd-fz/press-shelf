@@ -1,7 +1,10 @@
 package org.wd_fz.pressshelf
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
+import androidx.compose.ui.text.TextRange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -118,7 +121,7 @@ class WorkflowTest {
                 val shelf = table.shelf
                 setContent { PressShelf(shelf, table.actions, desktop = false) }
                 waitUntil(timeoutMillis = 10_000) { shelf.ready }
-                onAllNodes(isSelectable()).assertCountEquals(3)
+                onAllNodes(isSelectable() and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).assertCountEquals(3)
                 onNodeWithContentDescription("Theme").assertDoesNotExist()
                 onNodeWithContentDescription("Sources").assertDoesNotExist()
                 onNodeWithText("Handouts").assertDoesNotExist()
@@ -192,6 +195,45 @@ class WorkflowTest {
                     assertTrue(shelf.notice?.failure == true)
                     assertTrue(!shelf.dirty && shelf.documents.isEmpty())
                 }
+            }
+        }
+
+    @Test
+    fun phoneFindsAnOccurrenceThenReplacesOneOrAllWithUndo() =
+        runDesktopComposeUiTest(width = 360, height = 640) {
+            Table().use { table ->
+                val shelf = table.shelf
+                setContent { PressShelf(shelf, table.actions, desktop = false) }
+                waitUntil(timeoutMillis = 10_000) { shelf.ready }
+                onNodeWithText("New article").performClick()
+                val body = onNodeWithContentDescription("Article text")
+                body.performTextInput("Cat cat\nCat")
+                fun open() = onNodeWithText("Find").performScrollTo().performClick()
+                fun click(text: String) = onNodeWithText(text).performScrollTo().performClick()
+                open()
+                onNodeWithContentDescription("Find").performTextInput("Cat")
+                onNodeWithText("1 of 3").assertExists()
+                click("Match case")
+                onNodeWithText("1 of 2").assertExists()
+                click("Previous")
+                onNodeWithText("2 of 2").assertExists()
+                click("Next")
+                click("Next")
+                click("Select")
+                body.assertIsFocused().assert(SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, TextRange(8, 11)))
+                open()
+                onNodeWithText("2 of 2").assertExists()
+                onNodeWithContentDescription("Replace with").performTextInput("Dog")
+                click("Replace")
+                runOnIdle { assertEquals(listOf("Cat cat", "Dog"), shelf.current!!.revision.blocks.map { it.text }) }
+                open()
+                click("Match case")
+                click("Replace all")
+                runOnIdle { assertEquals(listOf("Dog Dog", "Dog"), shelf.current!!.revision.blocks.map { it.text }) }
+                click("Undo")
+                runOnIdle { assertEquals(listOf("Cat cat", "Dog"), shelf.current!!.revision.blocks.map { it.text }) }
+                click("Redo")
+                runOnIdle { assertEquals("Dog Dog", shelf.current!!.revision.blocks.first().text) }
             }
         }
 
@@ -290,6 +332,65 @@ class WorkflowTest {
                 runOnIdle { assertTrue(shelf.documents.isEmpty()) }
                 onNodeWithText("Open original").performClick()
                 assertEquals("https://example.org/1", table.opened)
+            }
+        }
+
+    @Test
+    fun offlineBookmarkCanBeOrganizedFilteredAndConvertedToAnArticle() =
+        runDesktopComposeUiTest(width = 390, height = 780) {
+            val citation = Citation("A field guide", "Journal", "https://example.org/guide")
+            val calls = mutableListOf<String>()
+            Table(reader = {
+                calls.add(it.citation.url)
+                ArticleContent(Revision(citation.title, listOf(Block("The river is home to many birds."))), citation)
+            }).use { table ->
+                val shelf = table.shelf
+                setContent { PressShelf(shelf, table.actions, desktop = false) }
+                waitUntil(timeoutMillis = 10_000) { shelf.ready }
+                runOnIdle {
+                    shelf.configure(shelf.prefs.copy(online = false))
+                    shelf.bookmark(SavedArticle(citation))
+                    shelf.bookmark(SavedArticle(citation.copy(title = "Another guide", url = "https://example.org/other")))
+                }
+                waitUntil(timeoutMillis = 10_000) { shelf.bookmarks.size == 2 }
+                onNodeWithContentDescription("Saved").performClick()
+                onNodeWithText("Bookmarks · 2").performClick()
+                onNodeWithText("A field guide").performClick()
+                onNodeWithText("Organize").performClick()
+                onNodeWithContentDescription("Collection").performTextInput("Unit 3")
+                onNodeWithContentDescription("Tags").performTextInput("River, birds，River")
+                onNodeWithContentDescription("Personal notes").performTextInput("Read on Friday")
+                onNodeWithText("Save").performClick()
+                waitUntil(timeoutMillis = 10_000) { shelf.bookmarks.any { it.tags == "River, birds" } }
+                onNodeWithText("Read on Friday").assertIsDisplayed()
+                onNodeWithContentDescription("Back").performClick()
+                onNodeWithContentDescription("Filter and sort").performClick()
+                onNodeWithText("River").performClick()
+                onNodeWithText("Apply").performClick()
+                onNodeWithText("Bookmarks · 1").assertIsDisplayed()
+                onNodeWithText("Another guide").assertDoesNotExist()
+                onNodeWithText("A field guide").performClick()
+                onNodeWithText("Export DOCX").assertDoesNotExist()
+                onNodeWithContentDescription("Back").performClick()
+                onNodeWithText("#River").assertIsDisplayed()
+                runOnIdle {
+                    assertTrue(calls.isEmpty())
+                    shelf.configure(shelf.prefs.copy(online = true))
+                }
+                onNodeWithText("A field guide").performClick()
+                waitUntil(timeoutMillis = 10_000) { shelf.current != null }
+                onNodeWithText("Save").performClick()
+                onNodeWithText("Confirm and save").performClick()
+                waitUntil(timeoutMillis = 10_000) { shelf.documents.size == 1 && shelf.bookmarks.size == 1 }
+                onNodeWithText("Export DOCX").performClick()
+                assertEquals(listOf(citation.url), calls)
+                assertEquals("Read on Friday", table.exported?.notes)
+                assertEquals("Unit 3", table.exported?.collection)
+                assertEquals("River, birds", table.exported?.tags)
+                onNodeWithText("Edit").assertDoesNotExist()
+                onNodeWithContentDescription("Back").performClick()
+                onNodeWithText("Offline · 1").assertIsSelected()
+                onNodeWithText("A field guide").assertIsDisplayed()
             }
         }
 }

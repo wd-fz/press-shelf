@@ -14,6 +14,7 @@ import java.net.UnknownHostException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -91,6 +92,11 @@ internal actual fun canonicalUrl(url: String): String {
         if (query.isNotEmpty()) append('?').append(query)
     }
 }
+
+private val editedTime = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm", java.util.Locale.ROOT)
+
+internal actual fun localDateTime(millis: Long): String =
+    Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(editedTime)
 
 internal actual fun utcDay(millis: Long): String =
     Instant.ofEpochMilli(millis).atOffset(ZoneOffset.UTC).toLocalDate().toString()

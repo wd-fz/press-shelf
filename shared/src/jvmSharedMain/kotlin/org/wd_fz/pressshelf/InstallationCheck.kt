@@ -32,9 +32,20 @@ suspend fun verifyInstallation(): Map<String, ByteArray> {
     }
 }
 
-internal fun sampleDocument() = Document(ArticleContent(Revision("Cultural heritage & public spaces", listOf(
-    Block("Inside the museum", Style.Heading),
-    Block("Galleries & gardens", Style.Bullet, listOf(Mark(0, 9, bold = true), Mark(4, 16, italic = true))),
-    Block("Jane Doe · School Gazette · 2026-03-14", Style.Number),
-    Block("Read the source", marks = listOf(Mark(0, 15, underline = true, url = "https://example.org/visit?a=1&b=2"))),
-))))
+internal fun sampleDocument(): Document {
+    val source = Citation("Inside the museum & its garden", "School Gazette", "https://example.org/visit?a=1&b=2",
+        "Jane Doe", "2026-03-14", "Sample article for testing. Reuse permitted.")
+    val original = Revision(source.title, listOf(
+        Block("A walk through the museum", Style.Heading),
+        Block("Galleries & gardens", Style.Bullet, listOf(Mark(0, 9, bold = true), Mark(12, 19, italic = true))),
+        Block("Inside the galleries", Style.Subheading),
+        Block("Start in the atrium.", Style.Number),
+        Block("Follow the blue signs to the sculpture hall.", Style.Number),
+        Block("Outside in the garden", Style.Subheading),
+        Block("Take the path along the pond.", Style.Number),
+        Block("Look for the old stone bridge.", Style.Number),
+        Block("Visit the museum", marks = listOf(Mark(0, 16, underline = true, url = "https://example.org/museum"))),
+    ))
+    return Document(ArticleContent(original, source, permission = Permission.Adapt),
+        original.copy(title = "Cultural heritage & public spaces"), notes = "Allow time for a sketch by the pond.")
+}

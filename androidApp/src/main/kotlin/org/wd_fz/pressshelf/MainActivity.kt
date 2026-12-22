@@ -191,6 +191,5 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         model.shelf.background()
-        if (model.shelf.dirty) model.shelf.saveNow()
     }
 }

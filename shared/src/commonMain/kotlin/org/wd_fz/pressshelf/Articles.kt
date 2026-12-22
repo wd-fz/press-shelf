@@ -49,19 +49,25 @@ data class Block(val text: String, val style: Style = Style.Paragraph, val marks
 @Serializable
 data class Revision(val title: String = "", val blocks: List<Block> = listOf(Block(""))) {
     val label get() = title.trim().ifBlank { blocks.firstOrNull { it.text.isNotBlank() }?.text?.take(80) ?: "Untitled article" }
-    fun replaceAll(term: String, replacement: String): Revision {
-        if (term.isBlank()) return this
-        return copy(blocks = blocks.map { block ->
-            var current = block
-            var offset = 0
-            while (true) {
-                val i = current.text.indexOf(term, offset, ignoreCase = true)
-                if (i < 0) break
-                current = current.replace(i, i + term.length, replacement)
-                offset = i + replacement.length
+    fun replaceAll(term: String, replacement: String) = ArticleMatches(this, term).replace(replacement)
+}
+
+// The reader, editor and Word must start a new sequence after any non-numbered block.
+internal data class ListMarker(val id: Int, val prefix: String)
+
+internal fun Revision.listMarkers(): List<ListMarker?> {
+    var id = 1 // Bullets share one definition.
+    var number = 0
+    return blocks.map { block ->
+        if (block.style != Style.Number) number = 0
+        when (block.style) {
+            Style.Bullet -> ListMarker(1, "•  ")
+            Style.Number -> {
+                if (number == 0) id++
+                ListMarker(id, "${++number}.  ")
             }
-            current
-        })
+            else -> null
+        }
     }
 }
 
@@ -100,7 +106,19 @@ data class Document(
 ) {
     val id get() = content.id
     val changed get() = content.original != revision
+    val hasOriginal get() = content.original.blocks.any { it.text.isNotBlank() }
     fun original() = copy(revision = content.original)
+
+    // First drafts typed or pasted into a blank editor have no imported source.
+    // Older 2.0 files may also have an empty original. Keep their first usable copy.
+    internal fun withOriginal(): Document =
+        if (content.permission == Permission.Personal && !hasOriginal && revision.blocks.any { it.text.isNotBlank() })
+            copy(content = content.copy(original = revision))
+        else this
+
+    internal fun withBookmark(item: SavedArticle?) = if (item == null) this
+        else copy(notes = item.notes.text, collection = item.collection, tags = item.tags)
+
     fun validate() {
         val c = content.citation
         if (!content.reusable || (!content.editable && changed))

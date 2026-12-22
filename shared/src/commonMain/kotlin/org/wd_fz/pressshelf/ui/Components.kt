@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -152,7 +153,8 @@ internal fun Choice(text: String, selected: Boolean, icon: Icon? = null, onClick
     Row(
         Modifier.clip(shape).background(if (selected) Highlight else Panel)
             .border(1.dp, if (selected) Highlight else Line, shape)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 13.dp, vertical = 9.dp),
+            .clickable(role = Role.Button, onClick = onClick).semantics { this.selected = selected }
+            .padding(horizontal = 13.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null && icon != Icon.Close) Glyph(icon, color, 16)

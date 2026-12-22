@@ -18,51 +18,57 @@ import top.yukonga.miuix.kmp.basic.Text
 @Composable
 internal fun Saved() {
     val shelf = LocalShelf.current
-    var term by remember { mutableStateOf("") }
-    var links by remember { mutableStateOf(false) }
+    val query = shelf.savedSearch
+    val links = shelf.showingBookmarks
+    val docs = remember(query, shelf.documents) { query.documents(shelf.documents) }
+    val bookmarks = remember(query, shelf.bookmarks) { query.bookmarks(shelf.bookmarks) }
+    val empty = if (links) bookmarks.isEmpty() else docs.isEmpty()
+    var remove by remember { mutableStateOf<SavedArticle?>(null) }
+    remove?.let { item ->
+        Confirm("Remove bookmark?", "This removes the link, labels and personal notes.", "Remove", { remove = null }) {
+            shelf.unbookmark(item.citation.key)
+        }
+    }
     Pane(list = {
         Column(Modifier.fillMaxSize().background(Paper)) {
             PageHeader("Saved") {
                 if (!LocalWide.current) Action("New article", compact = true, icon = Icon.Add) { shelf.newArticle() }
             }
-            Column(Modifier.padding(horizontal = 18.dp)) {
-                Field(term, "Search saved", "Title, text, tag or collection", search = true) { term = it }
-                Gap(12)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Choice("Offline · ${shelf.documents.size}", !links) { links = false }
-                    Choice("Bookmarks · ${shelf.bookmarks.size}", links) { links = true }
-                }
-                Gap(14)
-            }
+            SavedControls(docs.size, bookmarks.size)
             Rule()
-            LazyColumn(contentPadding = PaddingValues(bottom = LocalBarPadding.current + 16.dp)) {
-                if (links) {
-                    val matches = shelf.bookmarks.filter {
-                        "${it.citation.title} ${it.citation.credit} ${it.notes}".contains(term, true)
+            val scroll = key(links, query) { rememberLazyListState() }
+            LazyColumn(state = scroll, contentPadding = PaddingValues(bottom = LocalBarPadding.current + 16.dp)) {
+                if (empty) item {
+                    when {
+                        query.active -> Empty(Icon.Find, "No matches", "Try a different search or remove a filter.", false) {
+                            Action("Clear search and filters", kind = Kind.Secondary) { shelf.savedSearch = SavedSearch() }
+                        }
+                        links -> Empty(Icon.Saved, "No bookmarks", "Bookmark publisher links to read later.", false)
+                        else -> Empty(Icon.Book, "No offline articles", "Save complete articles or create one from your own text.", false)
                     }
-                    if (matches.isEmpty()) item { Empty(Icon.Saved, "No bookmarks", "Bookmark publisher links to read later.", false) }
-                    items(matches, key = { it.citation.key }) { item ->
+                }
+                if (links) {
+                    items(bookmarks, key = { "link:" + it.citation.key }) { item ->
                         Row(Modifier.fillMaxWidth().clickable { shelf.select(Article("bookmarks", item.citation.key, item.citation)) }
                             .padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) { Label(item.citation.title, serif = true, size = 18); Helper(item.citation.credit) }
-                            IconAction(Icon.Close, "Remove bookmark") { shelf.unbookmark(item.citation.key) }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (item.collection.isNotBlank()) Tag(item.collection)
+                                Heading(item.citation.title, size = 19)
+                                Helper(item.citation.credit)
+                                if (item.tags.isNotBlank()) Label(item.tags, color = Accent, size = 14)
+                                if (item.notes.text.isNotBlank()) Label(item.notes.text, color = Muted, size = 14, maxLines = 2)
+                            }
+                            IconAction(Icon.Close, "Remove bookmark") { remove = item }
                         }
                         Rule()
                     }
                 } else {
-                    val matches = shelf.documents.filter { doc ->
-                        "${doc.revision.label} ${doc.collection} ${doc.tags} ${doc.notes} ${doc.content.citation?.credit.orEmpty()}"
-                            .contains(term, true) || doc.revision.blocks.any { it.text.contains(term, true) }
-                    }
-                    if (matches.isEmpty()) item {
-                        Empty(Icon.Book, "No offline articles", "Save complete articles or create one from your own text.", false)
-                    }
-                    items(matches, key = { it.id }) { doc ->
+                    items(docs, key = { it.id }) { doc ->
                         Column(Modifier.fillMaxWidth().clickable { shelf.read(doc) }.padding(18.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (doc.collection.isNotBlank()) Tag(doc.collection)
                             Heading(doc.revision.label, size = 19)
-                            Helper("Updated ${utcDay(doc.updated)} · ${doc.content.citation?.publisher ?: "Personal"}")
+                            Helper("Updated ${localDateTime(doc.updated)} · ${doc.content.citation?.publisher ?: "Personal"}")
                             if (doc.tags.isNotBlank()) Label(doc.tags, color = Accent, size = 14)
                         }
                         Rule()
@@ -128,22 +134,19 @@ internal fun Reader() {
             }
         }
         "reading" -> Modal("Reading", close) { ReadingPreferences() }
-        "organize" -> if (doc != null) {
-            var tags by remember { mutableStateOf(doc.tags) }
-            var folder by remember { mutableStateOf(doc.collection) }
-            var notes by remember { mutableStateOf(doc.notes) }
-            Modal("Organize", close, "Save", onConfirm = {
+        "organize" -> if (stored) {
+            Organize(doc.collection, doc.tags, doc.notes, close) { folder, tags, notes ->
                 shelf.organize(doc.copy(tags = tags, collection = folder, notes = notes, updated = nowMillis()))
-                close()
-            }) {
-                Field(folder, "Collection") { folder = it }
-                Field(tags, "Tags", "Separate with commas") { tags = it }
-                Field(notes, "Personal notes", lines = 4, limit = 64000) { notes = it }
+            }
+        } else if (bookmark != null) {
+            Organize(bookmark.collection, bookmark.tags, bookmark.notes.text, close) { folder, tags, notes ->
+                val value = if (notes == bookmark.notes.text) bookmark.notes else Notes(introduction = notes)
+                shelf.bookmark(bookmark.copy(tags = tags, collection = folder, notes = value), organize = true)
             }
         }
     }
     Column(Modifier.fillMaxSize().background(Paper)) {
-        PageHeader(if (stored) "Saved offline" else "Reader", back = !LocalWide.current) {
+        PageHeader(if (stored) "Saved offline" else if (bookmark != null) "Bookmarked" else "Reader", back = !LocalWide.current) {
             IconAction(Icon.Book, "Reading settings") { modal = "reading" }
             if (stored) IconAction(Icon.Trash, "Delete article", DangerText) { modal = "remove" }
         }
@@ -162,25 +165,21 @@ internal fun Reader() {
                 }
             }
             if (doc == null) {
-                bookmark?.let { saved ->
-                    val notes = saved.notes
-                    listOf(notes.introduction, notes.vocabulary, notes.questions).filter { it.isNotBlank() }.forEach { Label(it) }
+                if (bookmark != null && bookmark.notes.text.isNotBlank()) {
+                    Tag("Personal notes")
+                    Label(bookmark.notes.text)
                 }
             } else if (shown != null) {
-                if (doc.changed) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (doc.hasOriginal && doc.changed) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Choice("Edited", !original) { original = false }
                     Choice("Original", original) { original = true }
                 }
                 if (doc.content.permission == Permission.Unchanged) Helper("Original text only · Notes are separate")
                 SelectionContainer {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        var number = 0
-                        for (b in shown.revision.blocks) {
-                            val prefix = when (b.style) {
-                                Style.Bullet -> "•  "
-                                Style.Number -> "${++number}.  "
-                                else -> ""
-                            }
+                        val markers = remember(shown.revision.blocks) { shown.revision.listMarkers() }
+                        for ((i, b) in shown.revision.blocks.withIndex()) {
+                            val prefix = markers[i]?.prefix.orEmpty()
                             val heading = b.style == Style.Heading || b.style == Style.Subheading
                             Text(AnnotatedString(prefix) + b.styled(actions.openOriginal), color = Ink,
                                 fontSize = (prefs.font + if (heading) 4 else 0).sp,
@@ -205,9 +204,13 @@ internal fun Reader() {
                 if (stored) Action("Organize", compact = true, kind = Kind.Quiet) { modal = "organize" }
             } else if (citation != null) {
                 if (doc?.content?.complete == true) Action("Save", compact = true) { modal = "permission" }
-                Action(if (bookmark == null) "Bookmark" else "Bookmarked", enabled = bookmark == null, compact = true,
-                    kind = if (doc?.content?.complete == true) Kind.Secondary else Kind.Primary) {
-                    shelf.bookmark(SavedArticle(citation))
+                if (bookmark == null) {
+                    Action("Bookmark", compact = true,
+                        kind = if (doc?.content?.complete == true) Kind.Secondary else Kind.Primary) {
+                        shelf.bookmark(SavedArticle(citation))
+                    }
+                } else {
+                    Action("Organize", compact = true, kind = Kind.Secondary) { modal = "organize" }
                 }
             }
             if (citation != null) Action("Open original", kind = Kind.Quiet, compact = true) { actions.openOriginal(citation.url) }
