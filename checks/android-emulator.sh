@@ -34,17 +34,26 @@ for scale in window_animation_scale transition_animation_scale animator_duration
     adb -e shell settings put global "$scale" 0
 done
 adb -e shell input keyevent 82
+namespace=org.wd_fz.pressshelf
 if [[ $# == 1 ]]; then
-    package=org.wd_fz.pressshelf
+    package="$namespace"
     adb -e install "$1"
 else
-    package=org.wd_fz.pressshelf.pilot
+    package="$namespace.pilot"
     adb -e install androidApp/build/outputs/apk/pilot/*.apk
 fi
-adb -e shell am start -W -n "$package/org.wd_fz.pressshelf.MainActivity"
+component="$package/$namespace.MainActivity"
+adb -e shell am start -W -n "$component"
 for attempt in {1..10}; do
-    adb -e shell uiautomator dump /sdcard/start.xml >/dev/null || true
-    if adb -e exec-out cat /sdcard/start.xml | grep 'Choose sources' | grep 'New handout' >/dev/null; then
+    # A freshly booted launcher may take focus back after the first start.
+    if [[ $attempt == 4 ]] && adb -e shell pidof "$package" >/dev/null; then
+        adb -e shell am start -W -n "$component"
+    fi
+    if adb -e shell uiautomator dump /sdcard/start.xml >/dev/null &&
+        adb -e exec-out cat /sdcard/start.xml >"$RUNNER_TEMP/start.xml" &&
+        grep -Fq "package=\"$package\"" "$RUNNER_TEMP/start.xml" &&
+        grep -Fq 'Choose sources' "$RUNNER_TEMP/start.xml" &&
+        grep -Fq 'New handout' "$RUNNER_TEMP/start.xml"; then
         echo "$package opened with an empty library and standalone handout action."
         break
     fi
