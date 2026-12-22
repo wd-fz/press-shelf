@@ -51,8 +51,19 @@ if [[ $# == 1 ]]; then
     echo "a17440ecacc8e27891125a8a6eccefc66ece47685a61ab15a0b70298b7ab7344  $old" | sha256sum -c -
     signer() { "$tools/apksigner" verify --print-certs "$1" | grep 'certificate SHA-256 digest:'; }
     test "$(signer "$old")" = "$(signer "$1")"
-    adb -e root
-    adb -e wait-for-device
+    # On a cold AVD, restarting adbd can close the transport before the
+    # "root" request returns. Verify the new daemon before seeding the old DB.
+    for attempt in 1 2 3; do
+        timeout 20 adb -e root || echo "Checking adbd after transport restart (attempt $attempt)"
+        if timeout 20 adb -e wait-for-device &&
+            [[ $(timeout 5 adb -e shell id -u | tr -d '\r') == 0 ]]; then
+            break
+        fi
+        if [[ $attempt == 3 ]]; then
+            echo "Cannot access the disposable emulator database." >&2
+            exit 1
+        fi
+    done
     adb -e install "$old"
     adb -e shell am start -W -n "$package/$namespace.MainActivity"
     db="/data/user/0/$package/no_backup/library.db"
