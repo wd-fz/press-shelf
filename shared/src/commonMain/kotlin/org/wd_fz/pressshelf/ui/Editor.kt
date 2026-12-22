@@ -20,8 +20,8 @@ import androidx.compose.ui.unit.sp
 import org.wd_fz.pressshelf.*
 
 private fun Revision.text() = blocks.joinToString("\n") { it.text }
-private fun Revision.start(i: Int) = blocks.take(i).sumOf { it.text.length + 1 }
-private fun Revision.index(offset: Int): Int {
+internal fun Revision.start(i: Int) = blocks.subList(0, i).sumOf { it.text.length + 1 }
+internal fun Revision.index(offset: Int): Int {
     var left = offset
     for ((i, b) in blocks.withIndex()) {
         if (left <= b.text.length) return i
@@ -99,7 +99,7 @@ internal fun Editor() {
     var buffer by remember(doc.id) { mutableStateOf(TextFieldValue(text)) }
     val value = if (buffer.text == text) buffer else TextFieldValue(text, buffer.selection)
     val range = value.selection
-    val index = rev.index(range.min)
+    val selection = remember(rev.blocks, range) { EditorSelection(rev, range) }
     var modal by remember(doc.id) { mutableStateOf("") }
     var find by remember(doc.id) { mutableStateOf(FindInput()) }
     val articleFocus = remember { FocusRequester() }
@@ -112,41 +112,23 @@ internal fun Editor() {
     }
     val close = { modal = "" }
 
-    fun apply(format: String, link: String? = null) {
-        var pos = 0
-        shelf.change(rev.copy(blocks = rev.blocks.mapIndexed { i, b ->
-            val a = if (range.collapsed && i == index) 0 else maxOf(0, range.min - pos)
-            val z = if (range.collapsed && i == index) b.text.length else minOf(b.text.length, range.max - pos)
-            pos += b.text.length + 1
-            if (a >= z) b else {
-                val mark = Mark(a, z, format == "Bold", format == "Italic", format == "Underline", link)
-                val existing = b.marks.filter { it.start < z && it.end > a }
-                val remove = existing.any { it.copy(start = a, end = z) == mark }
-                val marks = b.marks.flatMap { old ->
-                    if (old !in existing || (format != "Clear" && !(remove && old.copy(start = a, end = z) == mark) &&
-                            !(link != null && old.url != null))) listOf(old)
-                    else listOfNotNull(old.copy(end = a).takeIf { old.start < a }, old.copy(start = z).takeIf { old.end > z })
-                }
-                b.copy(marks = if (remove || format == "Clear") marks else marks + mark)
-            }
-        }))
-    }
+    fun apply(style: Inline, link: String? = null) = shelf.change(selection.format(style, link))
 
     fun move(step: Int) {
-        val to = index + step
-        if (to !in rev.blocks.indices) return
-        val blocks = rev.blocks.toMutableList()
-        blocks.add(to, blocks.removeAt(index))
-        val next = rev.copy(blocks = blocks)
-        buffer = TextFieldValue(next.text(), TextRange(next.start(to)))
+        val (next, moved) = selection.move(step) ?: return
+        buffer = TextFieldValue(next.text(), moved)
         shelf.change(next)
     }
 
     when (modal) {
         "link" -> {
             var url by remember { mutableStateOf("") }
-            Modal("Link", close, "Apply", webLink(url) != null, { apply("Link", webLink(url)); close() }) {
+            Modal("Link", close, "Apply", webLink(url) != null, { apply(Inline.Link, webLink(url)); close() }) {
                 Field(url, "Link address", "https://…") { url = it }
+                if (selection.active(Inline.Link)) Action("Remove link", kind = Kind.Quiet) {
+                    apply(Inline.Link)
+                    close()
+                }
             }
         }
         "find" -> FindDialog(rev, text, range.min, find, { find = it }, close) { updated, selection ->
@@ -162,9 +144,9 @@ internal fun Editor() {
     Column(Modifier.fillMaxSize().background(Paper).onPreviewKeyEvent {
         if (it.type != KeyEventType.KeyDown || !it.isCtrlPressed) return@onPreviewKeyEvent false
         when (it.key) {
-            Key.B -> apply("Bold")
-            Key.I -> apply("Italic")
-            Key.U -> apply("Underline")
+            Key.B -> apply(Inline.Bold)
+            Key.I -> apply(Inline.Italic)
+            Key.U -> apply(Inline.Underline)
             Key.Z -> shelf.history(it.isShiftPressed)
             Key.Y -> shelf.history(true)
             Key.F, Key.H -> modal = "find"
@@ -181,20 +163,20 @@ internal fun Editor() {
         }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("Bold", "Italic", "Underline", "Link", "Undo", "Redo", "Find", "Clear").forEach { name ->
-                Choice(name, false) {
-                    when (name) {
-                        "Undo", "Redo" -> shelf.history(name == "Redo")
-                        "Find", "Link" -> modal = name.lowercase()
-                        else -> apply(name)
-                    }
+            for (style in listOf(Inline.Bold, Inline.Italic, Inline.Underline, Inline.Link)) {
+                Choice(style.name, selection.active(style)) {
+                    if (style == Inline.Link) modal = "link" else apply(style)
                 }
             }
+            Choice("Undo", false) { shelf.history(false) }
+            Choice("Redo", false) { shelf.history(true) }
+            Choice("Find", false) { modal = "find" }
+            Choice("Clear", false) { apply(Inline.Clear) }
             Style.entries.forEach { style ->
-                Choice(style.name, rev.blocks[index].style == style) {
-                    val end = rev.index(maxOf(range.min, range.max - 1))
+                val indices = selection.first..selection.last
+                Choice(style.name, indices.all { rev.blocks[it].style == style }) {
                     shelf.change(rev.copy(blocks = rev.blocks.mapIndexed { i, b ->
-                        if (i in index..end) b.copy(style = style) else b
+                        if (i in indices) b.copy(style = style) else b
                     }))
                 }
             }
