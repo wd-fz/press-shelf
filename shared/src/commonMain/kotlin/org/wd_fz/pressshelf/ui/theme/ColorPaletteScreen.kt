@@ -6,6 +6,7 @@ package org.wd_fz.pressshelf.ui.theme
 
 import androidx.compose.runtime.Composable
 import org.wd_fz.pressshelf.ui.LocalShelf
+import org.wd_fz.pressshelf.ui.LocalBackMotion
 
 @Composable
 internal fun ColorPaletteScreen() {
@@ -19,7 +20,7 @@ internal fun ColorPaletteScreen() {
         currentColorSpec = settings.colorSpec.effectiveFor(settings.paletteStyle),
     )
     val actions = ColorPaletteScreenActions(
-        onBack = shelf::back,
+        onBack = LocalBackMotion.current::back,
         onSetThemeMode = { shelf.updateTheme { withThemeMode(it) } },
         onSetMiuixMonet = { shelf.updateTheme { withMiuixMonet(it) } },
         onSetMiuixPureBlack = { shelf.updateTheme { copy(miuixPureBlack = it) } },

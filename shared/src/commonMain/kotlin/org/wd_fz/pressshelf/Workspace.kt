@@ -129,7 +129,9 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
         }
     }
 
-    fun navigate(to: Page) = leaveEditor {
+    fun navigate(to: Page) = leaveEditor { showPage(to) }
+
+    private fun showPage(to: Page) {
         if (to == Page.Sources && page != Page.Sources) {
             sourcesParent = if (page == Page.Discover) Page.Discover else Page.Settings
         }
@@ -141,14 +143,15 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
         dirty = false
     }
 
-    fun back() = navigate(
-        when {
+    internal val backTarget
+        get() = when {
             showingDetail -> page
             page == Page.Theme -> Page.Settings
             page == Page.Sources -> sourcesParent
             else -> page
         }
-    )
+
+    fun back() = saveAndLeave { showPage(backTarget) }
 
     internal fun updateTheme(change: SettingsUiState.() -> SettingsUiState) {
         theme = theme.change().normalized()
@@ -352,10 +355,16 @@ class Workspace(private val scope: CoroutineScope, private val path: String) {
         autoSave = action { delay(550); flush() }
     }
 
-    private fun leaveEditor(next: () -> Unit) {
+    private fun leaveEditor(next: () -> Unit) { saveAndLeave(next) }
+
+    private fun saveAndLeave(next: () -> Unit): Job? {
         loadingDraft?.cancel()
         autoSave?.cancel()
-        if (!dirty) next() else action {
+        if (!dirty) {
+            next()
+            return null
+        }
+        return action {
             flush()
             if (!dirty) next()
         }

@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -15,16 +16,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -158,23 +153,18 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             val predictive = Build.VERSION.SDK_INT >= 34 && shelf.theme.enablePredictiveBack
-            var progress by remember { mutableFloatStateOf(0f) }
-            BackHandler(shelf.canGoBack && !predictive) { shelf.back() }
-            PredictiveBackHandler(shelf.canGoBack && predictive) { events ->
-                try {
-                    events.collect { progress = it.progress }
-                    shelf.back()
-                } finally {
-                    progress = 0f
+            PressShelf(shelf, actions, desktop = false) { motion ->
+                BackHandler(shelf.canGoBack && !predictive) { motion.back() }
+                PredictiveBackHandler(shelf.canGoBack && predictive) { events ->
+                    try {
+                        events.collect { motion.drag(it.progress, it.swipeEdge == BackEventCompat.EDGE_RIGHT) }
+                        motion.back()
+                    } catch (cancelled: CancellationException) {
+                        motion.cancel()
+                        throw cancelled
+                    }
                 }
             }
-            val page = if (predictive && shelf.canGoBack) Modifier.graphicsLayer {
-                translationX = 48.dp.toPx() * progress
-                scaleX = 1f - progress * 0.08f
-                scaleY = scaleX
-                alpha = 1f - progress * 0.3f
-            } else Modifier
-            PressShelf(shelf, actions, desktop = false, pageModifier = page)
         }
     }
 

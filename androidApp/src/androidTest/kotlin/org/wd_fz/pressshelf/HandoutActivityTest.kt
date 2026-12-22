@@ -1,6 +1,9 @@
 package org.wd_fz.pressshelf
 
 import android.net.Uri
+import androidx.activity.BackEventCompat
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.test.filters.SdkSuppress
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.captureToImage
@@ -26,6 +29,34 @@ import java.util.zip.ZipFile
 @RunWith(AndroidJUnit4::class)
 class HandoutActivityTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    @SdkSuppress(minSdkVersion = 34)
+    fun predictiveBackTracksBothEdgesAndOnlyPopsOnCommit() {
+        val activity = compose.activity
+        val shelf = compose.runOnUiThread { ViewModelProvider(activity)[ShelfModel::class.java].shelf }
+        compose.waitUntil(timeoutMillis = 45_000) { shelf.ready }
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Theme").performClick()
+        val dispatcher = activity.onBackPressedDispatcher
+        fun drag(edge: Int) {
+            compose.runOnIdle { dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, edge)) }
+            compose.runOnIdle { dispatcher.dispatchOnBackProgressed(BackEventCompat(0f, 0f, 0.35f, edge)) }
+        }
+        fun position() = compose.onNodeWithText("Dark").getUnclippedBoundsInRoot().left
+        val initial = position()
+        drag(BackEventCompat.EDGE_LEFT)
+        assertTrue(position() > initial)
+        compose.runOnIdle { dispatcher.dispatchOnBackCancelled() }
+        assertEquals(initial, position())
+        compose.runOnIdle { assertEquals(Page.Theme, shelf.page) }
+        drag(BackEventCompat.EDGE_RIGHT)
+        assertTrue(position() < initial)
+        compose.runOnIdle { dispatcher.onBackPressed() }
+        compose.onNodeWithText("Theme").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(Page.Settings, shelf.page) }
+        compose.onNodeWithContentDescription("Discover").performClick()
+    }
 
     @Test
     fun miuixThemeSurvivesRecreationAndReturnsToTheLibrary() {

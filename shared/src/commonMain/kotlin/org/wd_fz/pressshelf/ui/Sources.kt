@@ -81,12 +81,18 @@ internal fun Sources(listOnly: Boolean = false) {
             filter = allFeeds
         })
     }
-    if (listOnly) list() else Pane(list = list, selected = selected != null) {
+    val details: @Composable () -> Unit = {
         if (detail != null) {
             key(detail.id) { SourceDetail(detail) }
         } else {
             Empty(Icon.Sources, "Source details", "Choose a publication to see its feed and preview settings.")
         }
+    }
+    when {
+        listOnly -> list()
+        LocalWide.current -> Pane(list, selected != null, details)
+        selected != null -> BackLayers(list, details)
+        else -> BackLayers(preview = { ShelfPager(shelf, shelf.backTarget) }, content = list)
     }
 }
 

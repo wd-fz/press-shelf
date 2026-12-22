@@ -251,7 +251,6 @@ internal fun Confirm(title: String, explanation: String, button: String, dismiss
 
 @Composable
 internal fun PageHeader(title: String, back: Boolean = false, action: @Composable () -> Unit = {}) {
-    val shelf = LocalShelf.current
     val short = LocalShort.current
     Row(
         Modifier.fillMaxWidth().padding(
@@ -260,7 +259,7 @@ internal fun PageHeader(title: String, back: Boolean = false, action: @Composabl
         ),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        if (back) IconAction(Icon.Back, "Back", onClick = shelf::back)
+        if (back) IconAction(Icon.Back, "Back", onClick = LocalBackMotion.current::back)
         Heading(title, Modifier.weight(1f), size = if (back) 21 else 25)
         action()
     }
@@ -279,7 +278,9 @@ internal fun Pane(
             Box(Modifier.weight(0.54f).fillMaxHeight().background(Paper)) { detail() }
         }
     } else {
-        Box(Modifier.fillMaxSize().background(Panel)) { if (selected) detail() else list() }
+        Box(Modifier.fillMaxSize().background(Panel)) {
+            if (selected && !LocalBackPreview.current) detail() else list()
+        }
     }
 }
 

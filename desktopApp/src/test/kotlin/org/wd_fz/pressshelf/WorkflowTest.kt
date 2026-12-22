@@ -136,6 +136,23 @@ class WorkflowTest {
         }
 
     @Test
+    fun cancelledSwipeKeepsTheDraftAndCommittedBackSavesIt() =
+        runDesktopComposeUiTest(width = 360, height = 720) {
+            Table().use { table ->
+                val shelf = table.shelf
+                setContent { PressShelf(shelf, table.actions, desktop = false) }
+                waitUntil(timeoutMillis = 10_000) { shelf.ready }
+                onNodeWithText("New handout").performClick()
+                onNodeWithContentDescription("Handout title").performTextInput("Keep this draft")
+                onRoot().performTouchInput { swipe(Offset(3f, 240f), Offset(50f, 240f)) }
+                onNodeWithContentDescription("Handout title").assertTextContains("Keep this draft")
+                onNodeWithContentDescription("Back").performClick()
+                waitUntil(timeoutMillis = 10_000) { shelf.draft == null && !shelf.dirty }
+                onNodeWithText("Keep this draft").assertIsDisplayed()
+            }
+        }
+
+    @Test
     fun phoneCanImportSaveReopenAndExportWithoutSelectingSources() =
         runDesktopComposeUiTest(width = 360, height = 640) {
             Table().use { table ->
