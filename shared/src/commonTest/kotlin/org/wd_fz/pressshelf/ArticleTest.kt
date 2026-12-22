@@ -85,3 +85,42 @@ class ArticleTest {
         }
     }
 }
+
+class SearchCancellationTest {
+    @Test
+    fun typingCancelsTheOldPageAndOfflineModeStopsQueries() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val cancelled = CompletableDeferred<Unit>()
+        val calls = mutableListOf<String>()
+        val provider = object : SearchProvider {
+            override val id = "controlled"
+            override val name = "Controlled archive"
+            override val coverage = "test"
+            override suspend fun search(client: HttpClient, request: Search, page: Int): ProviderPage {
+                calls.add(request.text)
+                if (request.text == "obsolete") {
+                    started.complete(Unit)
+                    try { awaitCancellation() } finally { cancelled.complete(Unit) }
+                }
+                return ProviderPage(listOf(Article(id, "one", Citation(request.text, name, "https://example.org/one"))), null)
+            }
+        }
+        val shelf = Workspace(this, ":memory:", autoIndex = false, providers = listOf(provider))
+        try {
+            withTimeout(15_000) {
+                while (!shelf.ready) delay(20)
+                shelf.find(Search("obsolete"))
+                started.await()
+                shelf.find(Search("current"))
+                cancelled.await()
+                while (shelf.pending.isNotEmpty()) delay(20)
+                assertEquals("current", shelf.results.single().citation.title)
+                shelf.configure(shelf.prefs.copy(online = false))
+                shelf.find(Search("offline"))
+                delay(600)
+                assertEquals(listOf("obsolete", "current"), calls)
+                assertTrue(shelf.documents.isEmpty() && shelf.bookmarks.isEmpty() && shelf.remote.isEmpty())
+            }
+        } finally { shelf.close() }
+    }
+}

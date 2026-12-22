@@ -31,7 +31,8 @@ class Workspace(
 ) {
     private var opened: Library? = null
     private val library get() = checkNotNull(opened)
-    private val client by lazy { feedClient() }
+    private val http = lazy { feedClient() }
+    private val client by http
     private val sessions = providers.associate { it.id to ProviderSession(it) }
     private var searchJob: Job? = null
     private var autoSave: Job? = null
@@ -244,11 +245,26 @@ class Workspace(
         merge()
     }
 
+    private var nextBrave = 0L
+    private var braveDomain: String? = null
     private val extra = mutableMapOf<String, Job>()
     fun more(id: String, provider: SearchProvider? = null) {
         val session = provider?.let(::ProviderSession) ?: sessions[id] ?: return
         if (!prefs.online || id in pending || search.text.isBlank()) return
+        if (provider is Brave && nowMillis() < nextBrave) {
+            notify("Wait before sending another paid request.", true)
+            return
+        }
+        if (provider is Brave) nextBrave = nowMillis() + 2000
         val request = search
+        if (provider is Brave && provider.domain != braveDomain) {
+            braveDomain = provider.domain
+            remote -= id
+        }
+        if (remote[id]?.let { it.error == null && it.next == null } == true) {
+            notify("No more results from this provider.")
+            return
+        }
         val next = remote[id]?.next ?: 1
         pending += id
         extra[id] = scope.launch { load(session, request, next) }
@@ -264,8 +280,12 @@ class Workspace(
         }
     }
 
-    fun foreground() {
-        if (autoIndex && ready && prefs.interval > 0) refresh(dueOnly = true)
+    private var active = true
+    fun background() { active = false }
+    fun resume() { active = true; foreground() }
+
+    private fun foreground() {
+        if (active && autoIndex && ready && prefs.interval > 0) refresh(dueOnly = true)
     }
 
     fun refresh(dueOnly: Boolean = false) {
@@ -338,7 +358,10 @@ class Workspace(
                         try {
                             val content = withContext(Dispatchers.IO) { readApproved(fetch(client, entry.endpoint), entry) }
                             ensureActive()
-                            current = Document(content)
+                            val old = bookmarks.find { it.citation.key == key }?.notes
+                            val notes = listOfNotNull(old?.introduction, old?.vocabulary, old?.questions)
+                                .filter { it.isNotBlank() }.joinToString("\n")
+                            current = Document(content, notes = notes)
                             bodyStatus = ""
                         } catch (e: Exception) {
                             ensureActive()
@@ -487,7 +510,7 @@ class Workspace(
         bodyJob?.cancel()
         searchJob?.cancel()
         extra.values.forEach { it.cancel() }
-        client.close()
+        if (http.isInitialized()) client.close()
         opened?.close()
         opened = null
     }

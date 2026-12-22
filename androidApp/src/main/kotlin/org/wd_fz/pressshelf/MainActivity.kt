@@ -185,11 +185,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        model.shelf.foreground()
+        model.shelf.resume()
     }
 
     override fun onStop() {
         super.onStop()
+        model.shelf.background()
         if (model.shelf.dirty) model.shelf.saveNow()
     }
 }

@@ -1,5 +1,15 @@
 # Verification record
 
+## 2.0 redesign
+
+See the [live search record](ARCHIVE-CHECK.md) and [coverage review](PROVIDERS.md). On the development network 12 default feeds returned 522 links before cross-feed merging. A separate JVM run fetched all 15 reviewed texts, compared each reopened document with its original, validated export restrictions and restored a backup to a second database.
+
+The [hosted baseline](https://github.com/wd-fz/press-shelf/actions/runs/50993895731) installed the Windows MSI, ran Android 16 device tests, validated Open XML and compared six parts in each of two exported documents across platforms. Schema migration tests reproduce the v1.2.0 tables and triggers, including a damaged draft that rolls back. The production signing job checks upgrade in place on a disposable emulator.
+
+Physical Android, school-network access, teacher evaluation, paid Brave requests and interactive Word and WPS opening need [field checks](PILOT.md).
+
+## Historical evidence
+
 **2026-12-21 · Pilot build.** This record covers the development network, local desktop tests, Android emulators and hosted Windows checks. It does not establish access on a specific school's network or classroom suitability. Use the [field checklist](PILOT.md) before a rollout.
 
 ## Discovery sample

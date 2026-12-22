@@ -1,6 +1,6 @@
 # PressShelf Development Plan
 
-**Status:** Proposed redesign after [v1.2.0](https://github.com/wd-fz/press-shelf/releases/tag/v1.2.0). Existing releases and test evidence are documented in [VALIDATION.md](VALIDATION.md); this plan does not claim the redesign has shipped.
+**Status:** Implementation and validation in [PR #6](https://github.com/wd-fz/press-shelf/pull/6) after [v1.2.0](https://github.com/wd-fz/press-shelf/releases/tag/v1.2.0). Existing releases and test evidence are documented in [VALIDATION.md](VALIDATION.md); this plan does not claim the redesign has shipped.
 
 ## Product direction
 

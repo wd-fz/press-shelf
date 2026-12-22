@@ -25,6 +25,8 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v5
       - name: Test and package with a bundled runtime
+        env:
+          PRESSSHELF_READER_AUDIT: "true"
         run: .\gradlew.bat :shared:jvmTest :desktopApp:test :desktopApp:packageMsi --stacktrace
       - uses: actions/setup-dotnet@v5
         with:
@@ -34,6 +36,7 @@ jobs:
         run: |
           $files = @(Get-ChildItem shared/build/reports/articles/*.docx)
           if ($files.Count -ne 2) { throw 'Expected two sample documents' }
+          Get-Content shared/build/reports/readers.txt
           dotnet run --project checks/docx -- $files.FullName
       - name: Check the installed application without system Java
         shell: pwsh

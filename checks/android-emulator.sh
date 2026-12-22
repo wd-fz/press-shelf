@@ -108,7 +108,8 @@ if [[ $# == 1 ]]; then
     python3 "$(dirname "$0")/upgrade.py" verify "$RUNNER_TEMP/upgraded.db"
     exit 0
 fi
-./gradlew :shared:connectedAndroidDeviceTest :androidApp:connectedDebugAndroidTest --continue --stacktrace
+./gradlew :shared:connectedAndroidDeviceTest :androidApp:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.auditReaders=true --continue --stacktrace
+adb -e logcat -d -s ReaderAudit:I
 
 # Gradle collects the DOCX files written by the instrumentation target before
 # uninstalling it. Stage just this device's two exports alongside test results.

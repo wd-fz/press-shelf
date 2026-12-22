@@ -97,7 +97,7 @@ internal val archives = listOf(
 )
 
 // A token is only passed to this fixed endpoint. One explicitly requested page costs one request.
-internal class Brave(private val token: String, private val domain: String) : SearchProvider {
+internal class Brave(private val token: String, val domain: String) : SearchProvider {
     override val id = "brave"
     override val name = "Brave Search"
     override val coverage = "Publisher websites"
@@ -112,7 +112,7 @@ internal class Brave(private val token: String, private val domain: String) : Se
                 if (!link.startsWith("https://$domain/")) return@mapNotNull null
                 Article(id, link, Citation(plainTitle(row.getValue("title").jsonPrimitive.content), domain, link))
             }
-        return ProviderPage(hits.filter(request::includes), if (hits.size == 10 && page < 5) page + 1 else null)
+        return ProviderPage(hits.filter(request.copy(sourceId = null)::includes), if (hits.size == 10 && page < 5) page + 1 else null)
     }
 }
 
